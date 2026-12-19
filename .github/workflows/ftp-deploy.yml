@@ -1,0 +1,39 @@
+name: FTP'ye yukle
+
+# index.html ve api.php dosyalarini FTP hesabinin acildigi klasore yukler.
+# Yeni klasor acmaz. FTP bilgileri repo Secrets'tan okunur (ayarlar > Secrets and variables > Actions).
+on:
+  push:
+    branches: [claude/happy-meitner-1a8x5k]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dosyalari yukle
+        env:
+          HOST: ${{ secrets.FTP_SERVER || secrets.FTP_HOST || secrets.FTP_ADDRESS || secrets.FTP_HOSTNAME }}
+          USER: ${{ secrets.FTP_USERNAME || secrets.FTP_USER || secrets.FTP_LOGIN }}
+          PASS: ${{ secrets.FTP_PASSWORD || secrets.FTP_PASS }}
+          PORT: ${{ secrets.FTP_PORT || '21' }}
+        run: |
+          missing=""
+          [ -z "$HOST" ] && missing="$missing FTP_SERVER"
+          [ -z "$USER" ] && missing="$missing FTP_USERNAME"
+          [ -z "$PASS" ] && missing="$missing FTP_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Secrets bulunamadi:$missing (adlar FTP_SERVER, FTP_USERNAME, FTP_PASSWORD olmali)"
+            exit 1
+          fi
+          # adres ftp://... ya da sonunda / ile girildiyse temizle
+          HOST="${HOST#ftp://}"; HOST="${HOST#ftps://}"; HOST="${HOST%%/*}"
+          # once sifreli (FTPS) dener, sunucu desteklemiyorsa duz FTP ile devam eder; --ftp-create-dirs YOK, klasor acilmaz
+          for f in index.html api.php; do
+            echo "Yukleniyor: $f"
+            curl --fail --show-error --silent --ssl --ftp-pasv --connect-timeout 30 \
+              --user "$USER:$PASS" -T "$f" "ftp://$HOST:$PORT/$f"
+          done
+          echo "Tamam: index.html ve api.php FTP hesabinin ana klasorune yuklendi."
