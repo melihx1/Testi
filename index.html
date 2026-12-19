@@ -67,6 +67,13 @@ select,input{min-height:44px;font-size:16px;background:#1a1412;border:1px solid 
 .msg{min-height:1.5em;font-size:14px;color:var(--two)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ember);color:#1a0e08;font-weight:800;padding:10px 18px;border-radius:12px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
 .toast.on{opacity:1}
+.ask{position:fixed;inset:0;background:#000a;display:none;place-items:center;padding:16px;z-index:10}
+.ask.on{display:grid}
+.ask div{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;max-width:360px;width:100%}
+.ask p{font-size:18px;font-weight:600;margin-bottom:6px}
+.ask small{color:var(--mute);display:block;margin-bottom:16px}
+.ask nav{display:flex;gap:10px}.ask nav button{flex:1}
+#askYes{background:var(--p0);color:#fff}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -104,7 +111,7 @@ select,input{min-height:44px;font-size:16px;background:#1a1412;border:1px solid 
         <button id="next" aria-label="Sonraki saat">›</button>
       </div>
       <div class="hour" id="hour"></div>
-      <p class="note">Bir dakikaya dokun: o dakikayı kendi rengine boya ya da sil.</p>
+      <p class="note">Boş bir dakikaya dokun, kendi rengine boyansın. Kendi dakikanı silmek istersen onay sorulur.</p>
     </section>
     <section class="card" style="margin-top:16px">
       <h2>Skor</h2>
@@ -121,6 +128,10 @@ select,input{min-height:44px;font-size:16px;background:#1a1412;border:1px solid 
 </div>
 </main>
 <div class="toast" id="toast"></div>
+<div class="ask" id="ask" role="dialog" aria-modal="true" aria-labelledby="askText"><div>
+  <p id="askText">Silinsin mi?</p><small>Bu dakika tablodan çıkar, kalan sayısı artar.</small>
+  <nav><button id="askNo">Vazgeç</button><button id="askYes">Sil</button></nav>
+</div></div>
 
 <script>
 {
@@ -226,8 +237,16 @@ $('hour').addEventListener('click',e=>{
   const c=e.target.closest('.cell'); if(!c) return;
   if(me===null){ toast('Önce kim olduğunu seç'); return; }
   if(!ready) return;
-  const m = hour*60 + +c.dataset.m; setMark(me,m,!marks[me].has(m));
+  const m = hour*60 + +c.dataset.m;
+  if(!marks[me].has(m)){ setMark(me,m,true); return; }
+  pending = m; $('askText').textContent = fmt(m)+' silinsin mi?'; $('ask').classList.add('on'); $('askNo').focus();
 });
+let pending = null;
+const closeAsk = () => { pending = null; $('ask').classList.remove('on'); };
+$('askNo').addEventListener('click',closeAsk);
+$('ask').addEventListener('click',e=>{ if(e.target.id==='ask') closeAsk(); });
+addEventListener('keydown',e=>{ if(e.key==='Escape' && pending!==null) closeAsk(); });
+$('askYes').addEventListener('click',()=>{ const m=pending; closeAsk(); if(m!==null && me!==null){ setMark(me,m,false); toast(fmt(m)+' silindi'); } });
 $('who').addEventListener('click',e=>{ const b=e.target.closest('.pick'); if(!b) return; me=+b.dataset.p; try{localStorage.setItem('sig-me',me)}catch(x){} $('msg').textContent=names[me]+' olarak işliyorsun.'; render(); });
 $('lightBtn').addEventListener('click',lightUp);
 let nameTimer;
