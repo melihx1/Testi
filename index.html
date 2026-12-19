@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Sigara tablosu</title>
-<meta name="claude:search" content="Üç arkadaşın sigara içtiği her dakikayı ortak bir 24 saat × 60 dakika tablosuna işlediği oyun. Herkesin bir rengi var, iki kişi aynı dakikadaysa kutu sarı, üçü birden içtiyse beyaz yanar. Amaç 00:00'dan 23:59'a 1440 dakikanın hepsini doldurmak. Koyu, dumanlı bir kulüp havasında bir ızgara ve sayaç.">
+<meta name="claude:search" content="Üç arkadaşın sigara içtiği her dakikayı ortak bir 24 saat × 60 dakika tablosuna işlediği oyun. Herkesin bir rengi var, iki kişi aynı dakikadaysa kutu sarı, üçü birden içtiyse siyah olur. Amaç 00:00'dan 23:59'a 1440 dakikanın hepsini doldurmak. Koyu, dumanlı bir kulüp havasında bir ızgara ve sayaç.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#1a1412;--panel:#261d1a;--line:#3a2d28;--ink:#f3ece6;--mute:#b3a49a;--ember:#ff6a2b;--p0:#e8392b;--p1:#2fbf5b;--p2:#3b82f6;--two:#ffd23f;--three:#ffffff;--empty:#33272300}
+:root{color-scheme:dark;--bg:#1a1412;--panel:#261d1a;--line:#3a2d28;--ink:#f3ece6;--mute:#b3a49a;--ember:#ff6a2b;--p0:#e8392b;--p1:#2fbf5b;--p2:#3b82f6;--two:#ffd23f;--three:#000000;--empty:#33272300}
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:radial-gradient(1200px 500px at 70% -10%,#4a2418 0,transparent 60%),var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
@@ -47,14 +47,14 @@ select,input{min-height:44px;font-size:16px;background:#1a1412;border:1px solid 
 .mins{display:grid;grid-template-columns:repeat(60,minmax(0,1fr));gap:1px;height:12px}
 .mins i{background:#3a2d28;border-radius:1px}
 .c0{background:var(--p0)!important}.c1{background:var(--p1)!important}.c2{background:var(--p2)!important}
-.cy{background:var(--two)!important}.cw{background:var(--three)!important;box-shadow:0 0 6px var(--ember)}
+.cy{background:var(--two)!important}.cw{background:var(--three)!important;box-shadow:inset 0 0 0 1px var(--ember),0 0 6px var(--ember)}
 .hour{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
 .cell{border:0;min-height:44px;padding:0;border-radius:8px;background:#3a2d28;font-size:12px;font-variant-numeric:tabular-nums;color:var(--mute)}
-.cell.c0,.cell.c1,.cell.c2{color:#fff}.cell.cy,.cell.cw{color:#1a1412}
+.cell.c0,.cell.c1,.cell.c2,.cell.cw{color:#fff}.cell.cy{color:#1a1412}
 .hhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
 .hhead button{min-width:44px;padding:0}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--mute);margin-top:12px}
-.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--k)}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--k);box-shadow:inset 0 0 0 1px #ffffff30}
 .stats{display:grid;gap:8px;margin-top:16px}
 .st{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3.5em;gap:8px;align-items:center;font-size:15px}
 .st .t{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
@@ -203,19 +203,6 @@ textarea{width:100%;min-height:70px;font:13px/1.4 ui-monospace,monospace;backgro
       <div class="row2" style="margin-top:4px"><input id="price" type="number" min="1" step="0.5" inputmode="decimal" aria-label="Paket fiyatı"><span class="note" id="perStick" style="align-self:center;margin:0"></span></div>
       <p class="note" id="mode">Bağlanıyor…</p>
     </section>
-    <section class="card">
-      <h2>Arkadaşları çağır</h2>
-      <p class="note" style="margin-top:0">Bu linki Evrim'e ve Özgür'e at. Açan direkt ortak tabloya girer, hesap gerekmez. Linki başkasına verme.</p>
-      <div class="row2"><input id="roomLink" readonly aria-label="Oda linki"><button id="copyLink">Linki kopyala</button></div>
-    </section>
-    <section class="card">
-      <h2>Yedek</h2>
-      <p class="note" style="margin-top:0">Tablo sunucuda ve her telefonda ayrıca saklanıyor. Garanti olsun diye arada bir yedek kodunu kopyalayıp bir yere (WhatsApp'ta kendine) yapıştır.</p>
-      <div class="row2"><button id="copyBackup">Yedek kodunu kopyala</button></div>
-      <textarea id="restoreText" placeholder="Yedek kodunu buraya yapıştır" aria-label="Yedek kodu" style="margin-top:8px"></textarea>
-      <div class="row2"><button id="restoreBtn">Yedeği yükle</button></div>
-      <p class="note" id="restoreMsg" aria-live="polite"></p>
-    </section>
 </div>
 </main>
 <div class="toast" id="toast"></div>
@@ -286,8 +273,6 @@ function encode(){
   });
   return {v:1, n:S.names, nv:S.nv, pr:S.price, pv:S.pv, ec:[0,1,2].map(p=>[S.E[p].length, S.X[p].length]), P};
 }
-// everything, cigarettes included (backups and resending to a phone that lacks them)
-const encodeAll = () => Object.assign(encode(), {E:S.E.map(b36), X:S.X.map(b36)});
 function merge(o){
   if(!o || o.v!==1) return false;
   let changed=false;
@@ -490,7 +475,7 @@ function render(){
   $('prog').style.width = (filled.size/1440*100)+'%';
   let two=0, three=0;
   filled.forEach(m=>{ const n=[0,1,2].filter(p=>marks[p].has(m)).length; if(n===2) two++; if(n===3) three++; });
-  const rows = [...names.map((n,p)=>({l:n,v:marks[p].size,k:COLORS[p]})),{l:'İkili (sarı)',v:two,k:'var(--two)'},{l:'Üçlü (beyaz)',v:three,k:'var(--three)'}];
+  const rows = [...names.map((n,p)=>({l:n,v:marks[p].size,k:COLORS[p]})),{l:'İkili (sarı)',v:two,k:'var(--two)'},{l:'Üçlü (siyah)',v:three,k:'var(--three)'}];
   const max = Math.max(1,...rows.map(r=>r.v));
   $('stats').innerHTML = rows.map(r=>`<div class="st"><span>${esc(r.l)}</span><span class="t"><i style="width:${r.v/max*100}%;background:${r.k}"></i></span><b>${r.v}</b></div>`).join('');
   const empty=[]; for(let m=0;m<1440;m++) if(!filled.has(m)) empty.push(m);
@@ -549,7 +534,7 @@ function renderMore(){
   const feed = events.slice(0,40);
   $('feed').innerHTML = feed.length ? feed.map(e=>{
     const w=keyCount[minuteKey(e)].size, h=trMin(e.t);
-    const tag = w===3?'<em style="background:#fff">üçlü dakika</em>':w===2?'<em>ortak dakika</em>':(h>=180&&h<360?'<em style="background:#9db4ff">gece kuşu</em>':'');
+    const tag = w===3?'<em style="background:#000;color:#fff;box-shadow:inset 0 0 0 1px var(--ember)">üçlü dakika</em>':w===2?'<em>ortak dakika</em>':(h>=180&&h<360?'<em style="background:#9db4ff">gece kuşu</em>':'');
     const del = e.p===me && Date.now()-e.t<86400000 ? `<button data-del="${e.t}">Geri al</button>` : '';
     return `<li><span class="dot" style="background:${COLORS[e.p]}"></span><span>${esc(names[e.p])} yaktı ${tag}</span><span class="t">${when(e.t)}</span>${del}</li>`;
   }).join('') : '<li class="empty">Henüz sigara sayılmadı. "Şimdi yaktım"a bas, burada görünsün.</li>';
@@ -709,20 +694,6 @@ $('names').addEventListener('input',e=>{
   S.names=n; S.nv=Date.now(); save(); names=S.names; render(); publishSoon(800);
 });
 
-async function copy(text, okMsg){
-  try{ await navigator.clipboard.writeText(text); toast(okMsg); }
-  catch(e){ toast('Kopyalanamadı, elle seçip kopyala'); }
-}
-$('copyLink').addEventListener('click',()=>copy($('roomLink').value,'Link kopyalandı'));
-$('copyBackup').addEventListener('click',()=>copy('SIGARA1:'+btoa(unescape(encodeURIComponent(JSON.stringify(encodeAll())))),'Yedek kodu kopyalandı'));
-$('restoreBtn').addEventListener('click',()=>{
-  const t=$('restoreText').value.trim().replace(/^SIGARA1:/,''); let o=null;
-  try{ o=JSON.parse(decodeURIComponent(escape(atob(t)))); }catch(e){}
-  if(!o||o.v!==1){ $('restoreMsg').textContent='Bu kod okunamadı.'; return; }
-  merge(o); save(); rebuild(); renderNames(); render(); publishSoon(); $('restoreText').value='';
-  $('restoreMsg').textContent='Yedek yüklendi, tabloya eklendi.';
-});
-
 // ---- room ----
 async function sha(text){ const h=await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)); return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join(''); }
 function readHash(){ const m=location.hash.match(/oda=([A-Za-z0-9]{8,64})/); return m?m[1]:null; }
@@ -747,7 +718,6 @@ async function enter(code, oldCodes){
   if(location.hash) history.replaceState(null,'',location.pathname+location.search);
   topic='sigara-'+(await sha('sigara-tablosu:'+code)).slice(0,32);
   storeKey='sig2-'+topic;
-  $('roomLink').value=location.origin+location.pathname;
   if(es){ es.close(); es=null; } clearInterval(pollTimer); rev=-1;
   seen=[0,0,0]; off=[0,0,0];
   try{ const v=JSON.parse(localStorage.getItem(storeKey+'-seen')||'null'); if(Array.isArray(v)) v.forEach((t,p)=>markSeen(p,t)); }catch(e){}
