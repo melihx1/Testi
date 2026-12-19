@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sigara tablosu</title>
+<meta name="claude:search" content="Üç arkadaşın sigara içtiği her dakikayı ortak bir 24 saat × 60 dakika tablosuna işlediği oyun. Herkesin bir rengi var, iki kişi aynı dakikadaysa kutu sarı, üçü birden içtiyse beyaz yanar. Amaç 00:00'dan 23:59'a 1440 dakikanın hepsini doldurmak. Koyu, dumanlı bir kulüp havasında bir ızgara ve sayaç.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1a1412;--panel:#261d1a;--line:#3a2d28;--ink:#f3ece6;--mute:#b3a49a;--ember:#ff6a2b;--p0:#e8392b;--p1:#2fbf5b;--p2:#3b82f6;--two:#ffd23f;--three:#ffffff;--empty:#33272300}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(1200px 500px at 70% -10%,#4a2418 0,transparent 60%),var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+main{max-width:1240px;margin:0 auto;padding:20px 16px 60px}
+h1{font:400 clamp(34px,7vw,52px)/1.05 Anton,Impact,sans-serif;margin:0;letter-spacing:.5px}
+h1 b{color:var(--ember);font-weight:400}
+h2{font:400 24px/1.1 Anton,Impact,sans-serif;margin:0 0 12px;letter-spacing:.3px}
+p{margin:0}
+.sub{color:var(--mute);margin-top:6px;max-width:62ch}
+header{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between;margin-bottom:18px}
+.count{text-align:right}
+.count .n{font:400 clamp(44px,9vw,76px)/1 Anton,Impact,sans-serif;color:var(--ember)}
+.count .l{color:var(--mute);font-size:14px}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin:4px 0 18px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--ember),var(--two));width:0;transition:width .4s}
+.me{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:16px}
+.me .who{display:flex;gap:8px;flex-wrap:wrap}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;background:var(--line);font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible,.cell:focus-visible{outline:3px solid var(--two);outline-offset:2px}
+.pick{border:2px solid transparent}
+.pick[aria-pressed=true]{border-color:var(--ink)}
+.pick .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:-1px}
+.light{background:var(--ember);color:#1a0e08;font-weight:800;font-size:18px;padding:0 22px;flex:1 1 220px}
+.light:disabled{opacity:.45;cursor:not-allowed}
+select,input{min-height:44px;font-size:16px;background:#1a1412;border:1px solid var(--line);border-radius:10px;padding:0 10px}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.day{display:grid;gap:3px}
+.row{display:grid;grid-template-columns:34px minmax(0,1fr);gap:6px;align-items:center;cursor:pointer;border-radius:4px;padding:1px 2px}
+.row:hover,.row.sel{background:#ffffff10}
+.row.sel .h{color:var(--ember)}
+.h{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.mins{display:grid;grid-template-columns:repeat(60,minmax(0,1fr));gap:1px;height:12px}
+.mins i{background:#3a2d28;border-radius:1px}
+.c0{background:var(--p0)!important}.c1{background:var(--p1)!important}.c2{background:var(--p2)!important}
+.cy{background:var(--two)!important}.cw{background:var(--three)!important;box-shadow:0 0 6px var(--ember)}
+.hour{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.cell{border:0;min-height:44px;padding:0;border-radius:8px;background:#3a2d28;font-size:12px;font-variant-numeric:tabular-nums;color:var(--mute)}
+.cell.c0,.cell.c1,.cell.c2{color:#fff}.cell.cy,.cell.cw{color:#1a1412}
+.hhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.hhead button{min-width:44px;padding:0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--mute);margin-top:12px}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--k)}
+.stats{display:grid;gap:8px;margin-top:16px}
+.st{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3.5em;gap:8px;align-items:center;font-size:15px}
+.st .t{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.st .t i{display:block;height:100%}
+.st b{text-align:right;font-variant-numeric:tabular-nums}
+.left{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-height:220px;overflow:auto}
+.left span{background:#1a1412;border:1px solid var(--line);border-radius:6px;padding:2px 7px;font-size:13px;font-variant-numeric:tabular-nums}
+.names{display:grid;gap:8px;margin-top:8px}
+.names label{display:grid;grid-template-columns:18px minmax(0,1fr);gap:8px;align-items:center}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+.msg{min-height:1.5em;font-size:14px;color:var(--two)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ember);color:#1a0e08;font-weight:800;padding:10px 18px;border-radius:12px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div>
+    <h1>Sigara <b>tablosu</b></h1>
+    <p class="sub">Üçümüzün sigara içtiği her dakika buraya. Amaç günün 1440 dakikasının hepsini doldurmak: 00:00'dan 23:59'a kadar.</p>
+  </div>
+  <div class="count"><div class="n" id="left">1440</div><div class="l">dakika kaldı</div></div>
+</header>
+<div class="bar"><i id="prog"></i></div>
+
+<section class="me">
+  <div class="who" id="who" role="group" aria-label="Ben kimim"></div>
+  <select id="dur" aria-label="Bir sigara kaç dakika">
+    <option value="1">1 dk</option><option value="3">3 dk</option><option value="5" selected>5 dk</option><option value="7">7 dk</option>
+  </select>
+  <button class="light" id="lightBtn" disabled>Şimdi yaktım</button>
+  <div class="msg" id="msg" aria-live="polite"></div>
+</section>
+
+<div class="grid">
+  <section class="card">
+    <h2>24 saat × 60 dakika</h2>
+    <div class="day" id="day"></div>
+    <div class="legend" id="legend"></div>
+  </section>
+  <aside>
+    <section class="card">
+      <div class="hhead">
+        <button id="prev" aria-label="Önceki saat">‹</button>
+        <h2 id="hourTitle" style="margin:0">00:00 – 00:59</h2>
+        <button id="next" aria-label="Sonraki saat">›</button>
+      </div>
+      <div class="hour" id="hour"></div>
+      <p class="note">Bir dakikaya dokun: o dakikayı kendi rengine boya ya da sil.</p>
+    </section>
+    <section class="card" style="margin-top:16px">
+      <h2>Skor</h2>
+      <div class="stats" id="stats"></div>
+      <h2 style="margin-top:18px">Kalan dakikalar</h2>
+      <div class="left" id="leftList"></div>
+    </section>
+    <section class="card" style="margin-top:16px">
+      <h2>İsimler</h2>
+      <div class="names" id="names"></div>
+      <p class="note" id="mode">Bağlanıyor…</p>
+    </section>
+  </aside>
+</div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2,'0');
+const fmt = m => pad(Math.floor(m/60))+':'+pad(m%60);
+const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COLORS = ['var(--p0)','var(--p1)','var(--p2)'];
+
+let names = ['Kırmızı','Yeşil','Mavi'];
+let marks = [new Set(),new Set(),new Set()]; // per player: minute indexes
+let me = null; try{ const v = localStorage.getItem('sig-me'); if(v!==null) me = +v; }catch(e){}
+let hour = new Date().getHours();
+let db = null, ready = false, local = false;
+
+// build static grids
+$('day').innerHTML = Array.from({length:24},(_,h)=>
+  `<div class="row" data-h="${h}"><span class="h">${pad(h)}</span><div class="mins">${'<i></i>'.repeat(60)}</div></div>`).join('');
+$('hour').innerHTML = Array.from({length:60},(_,m)=>`<button class="cell" data-m="${m}">${pad(m)}</button>`).join('');
+const dayCells = [...document.querySelectorAll('.mins i')];
+const hourCells = [...document.querySelectorAll('.cell')];
+
+function cls(m){
+  const who = [0,1,2].filter(p=>marks[p].has(m));
+  if(who.length===3) return 'cw';
+  if(who.length===2) return 'cy';
+  if(who.length===1) return 'c'+who[0];
+  return '';
+}
+function who(m){ return [0,1,2].filter(p=>marks[p].has(m)).map(p=>names[p]); }
+
+function render(){
+  for(let m=0;m<1440;m++){ dayCells[m].className = cls(m); }
+  document.querySelectorAll('.row').forEach(r=>r.classList.toggle('sel', +r.dataset.h===hour));
+  $('hourTitle').textContent = pad(hour)+':00 – '+pad(hour)+':59';
+  hourCells.forEach((c,i)=>{ const m = hour*60+i; c.className = 'cell '+cls(m); const w = who(m); c.title = fmt(m)+(w.length?' · '+w.join(', '):' · boş'); c.setAttribute('aria-label', c.title); });
+
+  const filled = new Set([...marks[0],...marks[1],...marks[2]]);
+  const left = 1440 - filled.size;
+  $('left').textContent = left;
+  $('prog').style.width = (filled.size/1440*100)+'%';
+
+  let two=0, three=0;
+  filled.forEach(m=>{ const n=[0,1,2].filter(p=>marks[p].has(m)).length; if(n===2) two++; if(n===3) three++; });
+  const rows = [
+    ...names.map((n,p)=>({l:n,v:marks[p].size,k:COLORS[p]})),
+    {l:'İkili (sarı)',v:two,k:'var(--two)'},
+    {l:'Üçlü (beyaz)',v:three,k:'var(--three)'}
+  ];
+  const max = Math.max(1,...rows.map(r=>r.v));
+  $('stats').innerHTML = rows.map(r=>`<div class="st"><span>${esc(r.l)}</span><span class="t"><i style="width:${r.v/max*100}%;background:${r.k}"></i></span><b>${r.v}</b></div>`).join('');
+
+  const empty = []; for(let m=0;m<1440;m++) if(!filled.has(m)) empty.push(m);
+  if(empty.length===0) $('leftList').innerHTML = '<span>Tablo doldu. Efsanesiniz.</span>';
+  else if(empty.length<=200) $('leftList').innerHTML = empty.map(m=>`<span>${fmt(m)}</span>`).join('');
+  else {
+    const per = Array(24).fill(0); empty.forEach(m=>per[Math.floor(m/60)]++);
+    $('leftList').innerHTML = per.map((n,h)=>n?`<span>${pad(h)}:xx · ${n}</span>`:'').join('') + '<span style="border:0;color:var(--mute)">200 altına inince tek tek listelenir</span>';
+  }
+
+  $('legend').innerHTML = names.map((n,p)=>`<span style="--k:${COLORS[p]}">${esc(n)}</span>`).join('') +
+    '<span style="--k:var(--two)">İki kişi aynı dakika</span><span style="--k:var(--three)">Üçü birden</span>';
+
+  $('who').innerHTML = names.map((n,p)=>`<button class="pick" data-p="${p}" aria-pressed="${me===p}"><span class="dot" style="background:${COLORS[p]}"></span>${esc(n)}</button>`).join('');
+  $('lightBtn').disabled = me===null || !ready;
+  if(me===null) $('msg').textContent = 'Önce kim olduğunu seç.';
+}
+
+function renderNames(){
+  $('names').innerHTML = names.map((n,p)=>`<label><span class="dot" style="display:block;width:14px;height:14px;border-radius:50%;background:${COLORS[p]}"></span><input id="name${p}" data-p="${p}" maxlength="20" value="${esc(n)}" aria-label="${p+1}. kişinin adı"></label>`).join('');
+}
+
+let tt; function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('on'); clearTimeout(tt); tt=setTimeout(()=>el.classList.remove('on'),2200); }
+
+// ---- storage ----
+const saveLocal = () => { try{ localStorage.setItem('sig-local', JSON.stringify({names, marks:marks.map(s=>[...s])})); }catch(e){} };
+function loadLocal(){ try{ const d = JSON.parse(localStorage.getItem('sig-local')||'null'); if(d){ names=d.names||names; marks=d.marks.map(a=>new Set(a)); } }catch(e){} }
+
+async function setMark(p,m,on){
+  if(on) marks[p].add(m); else marks[p].delete(m);
+  render();
+  if(local){ saveLocal(); return; }
+  const ref = db.doc('marks/'+pad(Math.floor(m/60))+pad(m%60)+'_'+p);
+  try{ on ? await ref.set({m,p,t:Date.now()}) : await ref.delete(); }
+  catch(e){ toast('Kaydedilemedi: yazma iznin yok olabilir'); if(on) marks[p].delete(m); else marks[p].add(m); render(); }
+}
+
+const LINES = ['Ciğerler ağlıyor, tablo gülüyor.','Bir dakika daha bizim.','Tablo için yapıyoruz, sağlık için değil.','Excel seninle gurur duyuyor.'];
+async function lightUp(){
+  if(me===null) return;
+  const now = new Date(); const start = now.getHours()*60+now.getMinutes();
+  const d = +$('dur').value; let fresh = 0;
+  for(let i=0;i<d;i++){ const m=(start+i)%1440; const was=[0,1,2].some(p=>marks[p].has(m)); if(!marks[me].has(m)){ if(!was) fresh++; setMark(me,m,true); } }
+  hour = now.getHours(); render();
+  toast(fresh ? `${fmt(start)} işlendi · ${fresh} yeni dakika! ${LINES[Math.floor(Math.random()*LINES.length)]}` : `${fmt(start)} işlendi ama bu dakikalar zaten doluydu`);
+}
+
+// ---- events ----
+$('day').addEventListener('click',e=>{ const r=e.target.closest('.row'); if(r){ hour=+r.dataset.h; render(); } });
+$('prev').addEventListener('click',()=>{ hour=(hour+23)%24; render(); });
+$('next').addEventListener('click',()=>{ hour=(hour+1)%24; render(); });
+$('hour').addEventListener('click',e=>{
+  const c=e.target.closest('.cell'); if(!c) return;
+  if(me===null){ toast('Önce kim olduğunu seç'); return; }
+  if(!ready) return;
+  const m = hour*60 + +c.dataset.m; setMark(me,m,!marks[me].has(m));
+});
+$('who').addEventListener('click',e=>{ const b=e.target.closest('.pick'); if(!b) return; me=+b.dataset.p; try{localStorage.setItem('sig-me',me)}catch(x){} $('msg').textContent=names[me]+' olarak işliyorsun.'; render(); });
+$('lightBtn').addEventListener('click',lightUp);
+let nameTimer;
+$('names').addEventListener('input',e=>{
+  const p=+e.target.dataset.p; names[p]=e.target.value.trim()||['Kırmızı','Yeşil','Mavi'][p]; render();
+  clearTimeout(nameTimer); nameTimer=setTimeout(async()=>{
+    if(local){ saveLocal(); return; }
+    try{ await db.doc('config/names').set({names}); }catch(x){ toast('İsim kaydedilemedi'); }
+  },600);
+});
+
+render(); renderNames();
+
+// ---- connect ----
+const timer = setTimeout(()=>{ if(!ready){ $('mode').textContent='Bağlantı yavaş, bekleniyor…'; } },10000);
+(async()=>{
+  const c = window.claude;
+  db = c && c.use ? await c.use('db') : null;
+  if(!db){
+    local = true; loadLocal(); ready = true; clearTimeout(timer);
+    $('mode').textContent = 'Ortak kayıt kapalı: veriler sadece bu tarayıcıda tutuluyor.';
+    renderNames(); render(); return;
+  }
+  db.doc('config/names').onSnapshot(s=>{
+    if(s.exists){ const n=s.data().names; if(Array.isArray(n)&&n.length===3){ names=n.map(String); const f=document.activeElement; if(!(f&&f.id&&f.id.startsWith('name'))) renderNames(); render(); } }
+  }, ()=>{});
+  db.collection('marks').onSnapshot(snap=>{
+    const next=[new Set(),new Set(),new Set()];
+    snap.docs.forEach(d=>{ const v=d.data(); if(v && v.p>=0 && v.p<3 && v.m>=0 && v.m<1440) next[v.p].add(v.m); });
+    marks = next; ready = true; clearTimeout(timer);
+    $('mode').textContent = 'Canlı: üçünüz aynı tabloyu görüyor.';
+    render();
+  }, err=>{ clearTimeout(timer); $('mode').textContent='Tablo okunamadı. Sayfayı yeniden aç.'; });
+})();
+}
+</script>
+</body>
+</html>
