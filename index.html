@@ -95,11 +95,13 @@ textarea{width:100%;min-height:70px;font:13px/1.4 ui-monospace,monospace;backgro
 .big{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:baseline}
 .big div{display:grid}.big b{font:400 40px/1 Anton,Impact,sans-serif}.big small{color:var(--mute);font-size:13px}
 .money{color:var(--two)}
-.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;height:150px;margin-top:8px}
-.week .col{display:flex;flex-direction:column;justify-content:flex-end;height:100%;gap:1px}
+.week{display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:6px;scroll-snap-type:x proximity}
+.week .day{flex:0 0 46px;display:grid;grid-template-rows:150px auto;gap:4px;scroll-snap-align:end}
+.week .col{display:flex;flex-direction:column;justify-content:flex-end;height:150px;gap:1px}
 .week .col i{display:block;border-radius:3px 3px 0 0}
-.wl{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;font-size:12px;color:var(--mute);text-align:center;margin-top:4px}
-.wl b{display:block;color:var(--ink);font-size:13px}
+.week .lab{font-size:12px;color:var(--mute);text-align:center;line-height:1.25}
+.week .lab b{display:block;color:var(--ink);font-size:13px}
+.todayline{color:var(--mute);font-size:14px;margin-top:10px}
 .hours{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;align-items:end;height:110px;margin-top:8px}
 .hours .col{display:flex;flex-direction:column;justify-content:flex-end;height:100%;gap:1px}
 .hours .col i{display:block}
@@ -167,11 +169,11 @@ textarea{width:100%;min-height:70px;font:13px/1.4 ui-monospace,monospace;backgro
 
 <div class="more">
   <section class="card">
-    <h2>Bugün</h2>
+    <h2>Toplam sigara</h2>
     <div class="big" id="today"></div>
-    <h2 style="margin-top:18px">Son 7 gün</h2>
-    <div class="week" id="week"></div>
-    <div class="wl" id="weekL"></div>
+    <p class="todayline" id="todayLine"></p>
+    <h2 style="margin-top:18px">Gün gün</h2>
+    <div class="week" id="week" tabindex="0" aria-label="Günlere göre sigara sayısı"></div>
   </section>
   <section class="card">
     <h2>Para nereye gitti</h2>
@@ -507,23 +509,27 @@ const DAYS=['Paz','Pzt','Sal','Çar','Per','Cum','Cmt'];
 function renderMore(){
   const per=S.price/20, today=trDay(Date.now());
   const byP=[0,1,2].map(p=>events.filter(e=>e.p===p));
-  // bugün
-  const tCount=byP.map(a=>a.filter(e=>trDay(e.t)===today).length), tSum=tCount.reduce((a,b)=>a+b,0);
-  $('today').innerHTML = names.map((n,p)=>`<div><b style="color:${COLORS[p]}">${tCount[p]}</b><small>${esc(n)}</small></div>`).join('')
-    + `<div><b>${tSum}</b><small>toplam</small></div><div><b class="money">${tl(tSum*per)}</b><small>bugün giden</small></div>`;
-  // son 7 gün
-  const days=[...Array(7)].map((_,i)=>today-6+i);
+  // toplam: hiç sıfırlanmaz, bugünkü sayı altında küçük satırda
+  const total=byP.map(a=>a.length), tSum=total.reduce((a,b)=>a+b,0);
+  $('today').innerHTML = names.map((n,p)=>`<div><b style="color:${COLORS[p]}">${total[p]}</b><small>${esc(n)}</small></div>`).join('')
+    + `<div><b>${tSum}</b><small>toplam</small></div>`;
+  const tCount=byP.map(a=>a.filter(e=>trDay(e.t)===today).length), todaySum=tCount.reduce((a,b)=>a+b,0);
+  $('todayLine').textContent = 'Bugün: '+names.map((n,p)=>n+' '+tCount[p]).join(', ')+` · ${todaySum} sigara, ${tl(todaySum*per)}`;
+  // gün gün: ilk sigaradan bugüne her gün, hiçbiri düşmez
+  const first = events.length ? Math.min(...events.map(e=>trDay(e.t))) : today;
+  const days=[]; for(let d=Math.min(first,today-6); d<=today; d++) days.push(d);
   const wk=days.map(d=>[0,1,2].map(p=>byP[p].filter(e=>trDay(e.t)===d).length));
   const wmax=Math.max(1,...wk.map(c=>c[0]+c[1]+c[2]));
-  $('week').innerHTML = wk.map(c=>`<div class="col" title="${c[0]+c[1]+c[2]} sigara">${[2,1,0].map(p=>c[p]?`<i style="height:${c[p]/wmax*100}%;background:${COLORS[p]}"></i>`:'').join('')}</div>`).join('');
-  $('weekL').innerHTML = days.map((d,i)=>{ const x=new Date(dayStart(d)+TR); return `<span><b>${wk[i][0]+wk[i][1]+wk[i][2]}</b>${d===today?'bugün':DAYS[x.getUTCDay()]}</span>`; }).join('');
+  const wEl=$('week'), atEnd = wEl.scrollLeft+wEl.clientWidth >= wEl.scrollWidth-8;
+  wEl.innerHTML = wk.map((c,i)=>{ const d=days[i], x=new Date(dayStart(d)+TR), n=c[0]+c[1]+c[2];
+    return `<div class="day"><div class="col" title="${n} sigara">${[2,1,0].map(p=>c[p]?`<i style="height:${c[p]/wmax*100}%;background:${COLORS[p]}"></i>`:'').join('')}</div><div class="lab"><b>${n}</b>${d===today?'bugün':x.getUTCDate()+' '+MONTHS[x.getUTCMonth()]+'<br>'+DAYS[x.getUTCDay()]}</div></div>`; }).join('');
+  if(atEnd) wEl.scrollLeft = wEl.scrollWidth;
   // para
   const all=events.length;
   $('money').innerHTML = `<div><b class="money">${tl(all*per)}</b><small>toplam giden</small></div><div><b>${all}</b><small>sigara</small></div><div><b>${(all/20).toFixed(1).replace('.',',')}</b><small>paket</small></div>`;
   const mmax=Math.max(1,...byP.map(a=>a.length));
   $('moneyRows').innerHTML = names.map((n,p)=>`<div class="st"><span>${esc(n)}</span><span class="t"><i style="width:${byP[p].length/mmax*100}%;background:${COLORS[p]}"></i></span><b style="width:auto;white-space:nowrap">${tl(byP[p].length*per)}</b></div>`).join('');
-  const weekSum=wk.reduce((a,c)=>a+c[0]+c[1]+c[2],0);
-  $('moneyNote').textContent = `Paket ${tl(S.price)}, dal başı ${tl(per)}. Son 7 günde ${tl(weekSum*per)}.`;
+  $('moneyNote').textContent = `Paket ${tl(S.price)}, dal başı ${tl(per)}. Bu toplam hiç sıfırlanmaz.`;
   $('perStick').textContent = 'Dal başı '+tl(per);
   if(document.activeElement!==$('price')) $('price').value = S.price;
   // saat haritası
