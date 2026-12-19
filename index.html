@@ -354,18 +354,25 @@ function serverLacks(st){
   return [0,1,2].some(p=>S.E[p].some(t=>!srv.E[p].has(t)) || S.X[p].some(t=>!srv.X[p].has(t)));
 }
 function serverView(st){ const keep=[S,ES,XS]; S=blank(); indexEv(); mergeFull({A:st.A,D:st.D,names:st.names,nv:st.nv,price:st.price,pv:st.pv}); const v=S; [S,ES,XS]=keep; return v; }
-const api = q => 'api.php?oda='+encodeURIComponent(room)+(me!==null && document.visibilityState==='visible' ? '&ben='+me : '')+(q||'');
+// On liste.website api.php sits next to the page; the GitHub Pages copy uses the same table there.
+const REMOTE_API = 'https://liste.website/api.php';
+let apiBase = 'api.php';
+const api = q => apiBase+'?oda='+encodeURIComponent(room)+(me!==null && document.visibilityState==='visible' ? '&ben='+me : '')+(q||'');
 function takeSeen(j){
   if(+j.now) skew = +j.now - Date.now();
   if(Array.isArray(j.seen)) j.seen.forEach((t,p)=>{ t=+t; if(t<seen[p] && Array.isArray(j.off) && +j.off[p]>=seen[p]) seen[p]=t; else markSeen(p,t); });
   if(Array.isArray(j.off)) j.off.forEach((t,p)=>{ if(+t>off[p]) off[p]=+t; });
 }
 async function tryServer(){
-  try{
-    const r = await fetch(api('&rev=-1'), {cache:'no-store'});
-    if(!r.ok || !/json/.test(r.headers.get('content-type')||'')) return null;
-    const j = await r.json(); return j && j.ok ? j : null;
-  }catch(e){ return null; }
+  for(const base of ['api.php', REMOTE_API]){
+    apiBase = base;
+    try{
+      const r = await fetch(api('&rev=-1'), {cache:'no-store'});
+      if(!r.ok || !/json/.test(r.headers.get('content-type')||'')) continue;
+      const j = await r.json(); if(j && j.ok) return j;
+    }catch(e){}
+  }
+  apiBase = 'api.php'; return null;
 }
 async function poll(){
   if(document.visibilityState!=='visible') return;
@@ -613,7 +620,7 @@ function applyUndo(p, t, prev){
 function undoSeen(p, prev){
   const t = Date.now()+skew;
   applyUndo(p, t, prev); renderCrew();
-  if(mode==='server') fetch('api.php?oda='+encodeURIComponent(room)+'&undo='+p+'&prev='+Math.round(prev)+'&t='+Math.round(t),{cache:'no-store'}).catch(()=>{});
+  if(mode==='server') fetch(apiBase+'?oda='+encodeURIComponent(room)+'&undo='+p+'&prev='+Math.round(prev)+'&t='+Math.round(t),{cache:'no-store'}).catch(()=>{});
   else if(mode==='ntfy') fetch(NTFY+topic,{method:'POST',body:JSON.stringify({v:1, undo:[p, t, prev]})}).catch(()=>{});
 }
 function markSeen(p,t){ if(p>=0&&p<3&&+t>seen[p]){ seen[p]=+t; try{ localStorage.setItem(storeKey+'-seen',JSON.stringify(seen)); }catch(e){} return true; } return false; }

@@ -9,6 +9,18 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 
+// Sitenin GitHub Pages kopyası da bu tabloyu kullanabilsin (eski girdiler oradan aktarılır). Sadece bu iki adrese izin var.
+$allowed = ['https://melihx1.github.io', 'https://liste.website', 'https://www.liste.website'];
+$origin = isset($_SERVER['HTTP_ORIGIN']) ? $_SERVER['HTTP_ORIGIN'] : '';
+if (in_array($origin, $allowed, true)) {
+  header('Access-Control-Allow-Origin: ' . $origin);
+  header('Vary: Origin');
+  header('Access-Control-Allow-Methods: GET, POST');
+  header('Access-Control-Allow-Headers: Content-Type');
+  header('Access-Control-Max-Age: 86400');
+}
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(204); exit; }
+
 function fail($code, $msg) { http_response_code($code); echo json_encode(['ok' => false, 'error' => $msg]); exit; }
 
 $code = isset($_GET['oda']) ? $_GET['oda'] : '';
