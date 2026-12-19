@@ -108,9 +108,6 @@ textarea{width:100%;min-height:70px;font:13px/1.4 ui-monospace,monospace;backgro
 
 <section class="me">
   <div class="who" id="who" role="group" aria-label="Ben kimim"></div>
-  <select id="dur" aria-label="Bir sigara kaç dakika">
-    <option value="1">1 dk</option><option value="3">3 dk</option><option value="5" selected>5 dk</option><option value="7">7 dk</option>
-  </select>
   <button class="light" id="lightBtn" disabled>Şimdi yaktım</button>
   <div class="msg" id="msg" aria-live="polite"></div>
 </section>
@@ -425,10 +422,11 @@ function setMark(p,m,on){
 const LINES = ['Ciğerler ağlıyor, tablo gülüyor.','Bir dakika daha bizim.','Tablo için yapıyoruz, sağlık için değil.','Excel seninle gurur duyuyor.'];
 function lightUp(){
   if(me===null) return;
-  const start=trMin(), d=+$('dur').value; let fresh=0;
-  for(let i=0;i<d;i++){ const m=(start+i)%1440; if(!marks[me].has(m)){ if(![0,1,2].some(p=>marks[p].has(m))) fresh++; setMark(me,m,true); } }
-  hour=Math.floor(start/60); render();
-  toast(fresh?`${fmt(start)} işlendi · ${fresh} yeni dakika! ${LINES[Math.floor(Math.random()*LINES.length)]}`:`${fmt(start)} işlendi ama bu dakikalar zaten doluydu`);
+  const m=trMin(); hour=Math.floor(m/60);
+  if(marks[me].has(m)){ render(); toast(`${fmt(m)} zaten senin adına işli`); return; }
+  const fresh=![0,1,2].some(p=>marks[p].has(m));
+  setMark(me,m,true);
+  toast(fresh?`${fmt(m)} işlendi, yeni dakika! ${LINES[Math.floor(Math.random()*LINES.length)]}`:`${fmt(m)} işlendi, bu dakika başkasıyla ortak`);
 }
 
 $('day').addEventListener('click',e=>{ const r=e.target.closest('.row'); if(r){ hour=+r.dataset.h; render(); } });
