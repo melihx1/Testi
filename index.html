@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
 <title>Sigara tablosu</title>
 <meta name="claude:search" content="Üç arkadaşın sigara içtiği her dakikayı ortak bir 24 saat × 60 dakika tablosuna işlediği oyun. Herkesin bir rengi var, iki kişi aynı dakikadaysa kutu sarı, üçü birden içtiyse beyaz yanar. Amaç 00:00'dan 23:59'a 1440 dakikanın hepsini doldurmak. Koyu, dumanlı bir kulüp havasında bir ızgara ve sayaç.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -74,6 +75,13 @@ select,input{min-height:44px;font-size:16px;background:#1a1412;border:1px solid 
 .ask small{color:var(--mute);display:block;margin-bottom:16px}
 .ask nav{display:flex;gap:10px}.ask nav button{flex:1}
 #askYes{background:var(--p0);color:#fff}
+.row2{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.row2>*{flex:1 1 140px}
+textarea{width:100%;min-height:70px;font:13px/1.4 ui-monospace,monospace;background:#1a1412;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px}
+.setup{position:fixed;inset:0;background:var(--bg);display:none;place-items:center;padding:16px;z-index:20}
+.setup.on{display:grid}
+.setup>div{max-width:420px;width:100%;display:grid;gap:12px}
+.setup input{width:100%}
+.ok{color:var(--p1)}.bad{color:var(--two)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -124,10 +132,30 @@ select,input{min-height:44px;font-size:16px;background:#1a1412;border:1px solid 
       <div class="names" id="names"></div>
       <p class="note" id="mode">Bağlanıyor…</p>
     </section>
+    <section class="card" style="margin-top:16px">
+      <h2>Arkadaşları çağır</h2>
+      <p class="note" style="margin-top:0">Bu linki Evrim'e ve Özgür'e at. Açan direkt bu tabloya girer, hesap gerekmez. Linki başkasına verme.</p>
+      <div class="row2"><input id="roomLink" readonly aria-label="Oda linki"><button id="copyLink">Linki kopyala</button></div>
+    </section>
+    <section class="card" style="margin-top:16px">
+      <h2>Yedek</h2>
+      <p class="note" style="margin-top:0">Tablo her telefonda ayrı ayrı saklanıyor, biriniz sayfayı açınca diğerlerine gidiyor. Garanti olsun diye arada bir yedek kodunu kopyalayıp bir yere (WhatsApp'ta kendine) yapıştır.</p>
+      <div class="row2"><button id="copyBackup">Yedek kodunu kopyala</button></div>
+      <textarea id="restoreText" placeholder="Yedek kodunu buraya yapıştır" aria-label="Yedek kodu" style="margin-top:8px"></textarea>
+      <div class="row2"><button id="restoreBtn">Yedeği yükle</button></div>
+      <p class="note" id="restoreMsg" aria-live="polite"></p>
+    </section>
   </aside>
 </div>
 </main>
 <div class="toast" id="toast"></div>
+<div class="setup" id="setup"><div>
+  <h1>Sigara <b>tablosu</b></h1>
+  <p class="sub">Üç kişilik ortak tablo. Biriniz oda kurar, linki diğerlerine atar.</p>
+  <button class="light" id="newRoom">Yeni oda kur</button>
+  <p class="sub">Arkadaşın oda kurduysa onun attığı linki aç. Ya da oda kodunu buraya yapıştır:</p>
+  <div class="row2"><input id="roomCode" placeholder="Oda kodu" aria-label="Oda kodu"><button id="joinRoom">Gir</button></div>
+</div></div>
 <div class="ask" id="ask" role="dialog" aria-modal="true" aria-labelledby="askText"><div>
   <p id="askText">Silinsin mi?</p><small>Bu dakika tablodan çıkar, kalan sayısı artar.</small>
   <nav><button id="askNo">Vazgeç</button><button id="askYes">Sil</button></nav>
@@ -140,14 +168,84 @@ const pad = n => String(n).padStart(2,'0');
 const fmt = m => pad(Math.floor(m/60))+':'+pad(m%60);
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const COLORS = ['var(--p0)','var(--p1)','var(--p2)'];
+const DEFAULT_NAMES = ['Melih','Evrim','Özgür'];
+const NTFY = 'https://ntfy.sh/';
 
-let names = ['Melih','Evrim','Özgür'];
-let marks = [new Set(),new Set(),new Set()]; // per player: minute indexes
+// ---- shared state: per player, A[m] = time added, D[m] = time deleted. A minute is on when A > D. ----
+let S = { A:[{},{},{}], D:[{},{},{}], names:DEFAULT_NAMES.slice(), nv:0 };
+let names = S.names;
+let marks = [new Set(),new Set(),new Set()];
 let me = null; try{ const v = localStorage.getItem('sig-me'); if(v!==null) me = +v; }catch(e){}
 let hour = new Date().getHours();
-let db = null, ready = false, local = false;
+let ready = false, room = null, topic = null, storeKey = null, es = null, live = false;
 
-// build static grids
+const isOn = (p,m) => (S.A[p][m]||0) > (S.D[p][m]||0);
+function rebuild(){ marks = [0,1,2].map(p=>{ const s=new Set(); for(const m in S.A[p]) if(isOn(p,+m)) s.add(+m); return s; }); names = S.names; }
+
+// ---- encode / merge ----
+function encode(){
+  const P = [0,1,2].map(p=>{
+    const bits = new Uint8Array(180), r=[], d=[];
+    for(let m=0;m<1440;m++){
+      const a=S.A[p][m], x=S.D[p][m];
+      if(x===undefined){ if(a) bits[m>>3] |= 1<<(m&7); }
+      else if((a||0)>x) r.push([m,a]); else d.push([m,x]);
+    }
+    let bin=''; bits.forEach(b=>bin+=String.fromCharCode(b));
+    return {b:btoa(bin), r, d};
+  });
+  return {v:1, n:S.names, nv:S.nv, P};
+}
+function merge(o){
+  if(!o || o.v!==1 || !Array.isArray(o.P)) return false;
+  let changed=false;
+  const num = x => typeof x==='number' && isFinite(x);
+  o.P.slice(0,3).forEach((q,p)=>{
+    if(!q) return;
+    if(typeof q.b==='string'){ let bin=''; try{ bin=atob(q.b); }catch(e){}
+      for(let i=0;i<Math.min(bin.length,180);i++){ const c=bin.charCodeAt(i); if(!c) continue;
+        for(let k=0;k<8;k++) if(c&(1<<k)){ const m=i*8+k; if(m<1440 && S.A[p][m]===undefined){ S.A[p][m]=1; changed=true; } } } }
+    (Array.isArray(q.r)?q.r:[]).forEach(e=>{ if(Array.isArray(e)&&num(e[0])&&num(e[1])&&e[0]>=0&&e[0]<1440&&e[1]>(S.A[p][e[0]]||0)){ S.A[p][e[0]]=e[1]; changed=true; } });
+    (Array.isArray(q.d)?q.d:[]).forEach(e=>{ if(Array.isArray(e)&&num(e[0])&&num(e[1])&&e[0]>=0&&e[0]<1440&&e[1]>(S.D[p][e[0]]||0)){ S.D[p][e[0]]=e[1]; changed=true; } });
+  });
+  if(num(o.nv) && o.nv>S.nv && Array.isArray(o.n) && o.n.length===3){ S.names=o.n.map(x=>String(x).slice(0,20)); S.nv=o.nv; changed=true; }
+  return changed;
+}
+function save(){ try{ localStorage.setItem(storeKey, JSON.stringify(S)); }catch(e){} }
+function load(){ try{ const d=JSON.parse(localStorage.getItem(storeKey)||'null'); if(d&&d.A&&d.D){ S={A:d.A,D:d.D,names:d.names||S.names,nv:d.nv||0}; } }catch(e){} }
+
+// ---- network (ntfy.sh, no account) ----
+let sendTimer=null, dirty=false;
+function publishSoon(ms=400){ dirty=true; clearTimeout(sendTimer); sendTimer=setTimeout(publish, ms); }
+async function publish(){
+  if(!topic) return;
+  try{ const r = await fetch(NTFY+topic, {method:'POST', body:JSON.stringify(encode())}); if(!r.ok) throw 0; dirty=false; status(); }
+  catch(e){ dirty=true; status(); }
+}
+function connect(){
+  if(es) es.close();
+  es = new EventSource(NTFY+topic+'/sse?since=12h');
+  es.onopen = () => { live=true; status(); setTimeout(publish, 2500); };
+  es.onerror = () => { live=false; status(); };
+  es.onmessage = e => {
+    let j; try{ j=JSON.parse(e.data); }catch(x){ return; }
+    if(j.event!=='message' || typeof j.message!=='string') return;
+    let o; try{ o=JSON.parse(j.message); }catch(x){ return; }
+    if(merge(o)){ save(); rebuild(); renderNamesIfIdle(); render(); }
+    // the sender is missing something we have: send our copy (debounced, so a burst of old messages costs one send)
+    if(hasData() && view(o)!==JSON.stringify(encode())) publishSoon(1000+Math.random()*2000);
+  };
+}
+function view(o){ const keep=S; S={A:[{},{},{}],D:[{},{},{}],names:DEFAULT_NAMES.slice(),nv:0}; merge(o); const e=JSON.stringify(encode()); S=keep; return e; }
+const hasData = () => S.A.some(o=>Object.keys(o).length) || S.nv>0;
+function status(){
+  const el=$('mode');
+  if(live && !dirty){ el.textContent='Canlı: üçünüz aynı tabloyu görüyor.'; el.className='note ok'; }
+  else if(live){ el.textContent='Gönderiliyor…'; el.className='note'; }
+  else { el.textContent='Bağlantı yok. Değişiklikler bu telefonda saklanıyor, bağlanınca gönderilecek.'; el.className='note bad'; }
+}
+
+// ---- UI ----
 $('day').innerHTML = Array.from({length:24},(_,h)=>
   `<div class="row" data-h="${h}"><span class="h">${pad(h)}</span><div class="mins">${'<i></i>'.repeat(60)}</div></div>`).join('');
 $('hour').innerHTML = Array.from({length:60},(_,m)=>`<button class="cell" data-m="${m}">${pad(m)}</button>`).join('');
@@ -155,132 +253,116 @@ const dayCells = [...document.querySelectorAll('.mins i')];
 const hourCells = [...document.querySelectorAll('.cell')];
 
 function cls(m){
-  const who = [0,1,2].filter(p=>marks[p].has(m));
-  if(who.length===3) return 'cw';
-  if(who.length===2) return 'cy';
-  if(who.length===1) return 'c'+who[0];
-  return '';
+  const w = [0,1,2].filter(p=>marks[p].has(m));
+  if(w.length===3) return 'cw'; if(w.length===2) return 'cy'; if(w.length===1) return 'c'+w[0]; return '';
 }
-function who(m){ return [0,1,2].filter(p=>marks[p].has(m)).map(p=>names[p]); }
+const who = m => [0,1,2].filter(p=>marks[p].has(m)).map(p=>names[p]);
 
 function render(){
-  for(let m=0;m<1440;m++){ dayCells[m].className = cls(m); }
+  for(let m=0;m<1440;m++) dayCells[m].className = cls(m);
   document.querySelectorAll('.row').forEach(r=>r.classList.toggle('sel', +r.dataset.h===hour));
   $('hourTitle').textContent = pad(hour)+':00 – '+pad(hour)+':59';
-  hourCells.forEach((c,i)=>{ const m = hour*60+i; c.className = 'cell '+cls(m); const w = who(m); c.title = fmt(m)+(w.length?' · '+w.join(', '):' · boş'); c.setAttribute('aria-label', c.title); });
-
+  hourCells.forEach((c,i)=>{ const m=hour*60+i; c.className='cell '+cls(m); const w=who(m); c.title=fmt(m)+(w.length?' · '+w.join(', '):' · boş'); c.setAttribute('aria-label',c.title); });
   const filled = new Set([...marks[0],...marks[1],...marks[2]]);
-  const left = 1440 - filled.size;
-  $('left').textContent = left;
+  $('left').textContent = 1440-filled.size;
   $('prog').style.width = (filled.size/1440*100)+'%';
-
   let two=0, three=0;
   filled.forEach(m=>{ const n=[0,1,2].filter(p=>marks[p].has(m)).length; if(n===2) two++; if(n===3) three++; });
-  const rows = [
-    ...names.map((n,p)=>({l:n,v:marks[p].size,k:COLORS[p]})),
-    {l:'İkili (sarı)',v:two,k:'var(--two)'},
-    {l:'Üçlü (beyaz)',v:three,k:'var(--three)'}
-  ];
+  const rows = [...names.map((n,p)=>({l:n,v:marks[p].size,k:COLORS[p]})),{l:'İkili (sarı)',v:two,k:'var(--two)'},{l:'Üçlü (beyaz)',v:three,k:'var(--three)'}];
   const max = Math.max(1,...rows.map(r=>r.v));
   $('stats').innerHTML = rows.map(r=>`<div class="st"><span>${esc(r.l)}</span><span class="t"><i style="width:${r.v/max*100}%;background:${r.k}"></i></span><b>${r.v}</b></div>`).join('');
-
-  const empty = []; for(let m=0;m<1440;m++) if(!filled.has(m)) empty.push(m);
-  if(empty.length===0) $('leftList').innerHTML = '<span>Tablo doldu. Efsanesiniz.</span>';
-  else if(empty.length<=200) $('leftList').innerHTML = empty.map(m=>`<span>${fmt(m)}</span>`).join('');
-  else {
-    const per = Array(24).fill(0); empty.forEach(m=>per[Math.floor(m/60)]++);
-    $('leftList').innerHTML = per.map((n,h)=>n?`<span>${pad(h)}:xx · ${n}</span>`:'').join('') + '<span style="border:0;color:var(--mute)">200 altına inince tek tek listelenir</span>';
-  }
-
-  $('legend').innerHTML = names.map((n,p)=>`<span style="--k:${COLORS[p]}">${esc(n)}</span>`).join('') +
-    '<span style="--k:var(--two)">İki kişi aynı dakika</span><span style="--k:var(--three)">Üçü birden</span>';
-
+  const empty=[]; for(let m=0;m<1440;m++) if(!filled.has(m)) empty.push(m);
+  if(!empty.length) $('leftList').innerHTML='<span>Tablo doldu. Efsanesiniz.</span>';
+  else if(empty.length<=200) $('leftList').innerHTML=empty.map(m=>`<span>${fmt(m)}</span>`).join('');
+  else { const per=Array(24).fill(0); empty.forEach(m=>per[Math.floor(m/60)]++);
+    $('leftList').innerHTML=per.map((n,h)=>n?`<span>${pad(h)}:xx · ${n}</span>`:'').join('')+'<span style="border:0;color:var(--mute)">200 altına inince tek tek listelenir</span>'; }
+  $('legend').innerHTML = names.map((n,p)=>`<span style="--k:${COLORS[p]}">${esc(n)}</span>`).join('')+'<span style="--k:var(--two)">İki kişi aynı dakika</span><span style="--k:var(--three)">Üçü birden</span>';
   $('who').innerHTML = names.map((n,p)=>`<button class="pick" data-p="${p}" aria-pressed="${me===p}"><span class="dot" style="background:${COLORS[p]}"></span>${esc(n)}</button>`).join('');
   $('lightBtn').disabled = me===null || !ready;
-  if(me===null) $('msg').textContent = 'Önce kim olduğunu seç.';
+  if(me===null) $('msg').textContent='Önce kim olduğunu seç.';
 }
-
 function renderNames(){
   $('names').innerHTML = names.map((n,p)=>`<label><span class="dot" style="display:block;width:14px;height:14px;border-radius:50%;background:${COLORS[p]}"></span><input id="name${p}" data-p="${p}" maxlength="20" value="${esc(n)}" aria-label="${p+1}. kişinin adı"></label>`).join('');
 }
+function renderNamesIfIdle(){ const f=document.activeElement; if(!(f&&f.id&&f.id.startsWith('name'))) renderNames(); }
 
 let tt; function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('on'); clearTimeout(tt); tt=setTimeout(()=>el.classList.remove('on'),2200); }
 
-// ---- storage ----
-const saveLocal = () => { try{ localStorage.setItem('sig-local', JSON.stringify({names, marks:marks.map(s=>[...s])})); }catch(e){} };
-function loadLocal(){ try{ const d = JSON.parse(localStorage.getItem('sig-local')||'null'); if(d){ names=d.names||names; marks=d.marks.map(a=>new Set(a)); } }catch(e){} }
-
-async function setMark(p,m,on){
-  if(on) marks[p].add(m); else marks[p].delete(m);
-  render();
-  if(local){ saveLocal(); return; }
-  const ref = db.doc('marks/'+pad(Math.floor(m/60))+pad(m%60)+'_'+p);
-  try{ on ? await ref.set({m,p,t:Date.now()}) : await ref.delete(); }
-  catch(e){ toast('Kaydedilemedi: yazma iznin yok olabilir'); if(on) marks[p].delete(m); else marks[p].add(m); render(); }
+function setMark(p,m,on){
+  const t = Date.now();
+  if(on){ S.A[p][m] = Math.max(t,(S.D[p][m]||0)+1); } else { S.D[p][m] = Math.max(t,(S.A[p][m]||0)+1); }
+  save(); rebuild(); render(); publishSoon();
 }
 
 const LINES = ['Ciğerler ağlıyor, tablo gülüyor.','Bir dakika daha bizim.','Tablo için yapıyoruz, sağlık için değil.','Excel seninle gurur duyuyor.'];
-async function lightUp(){
+function lightUp(){
   if(me===null) return;
-  const now = new Date(); const start = now.getHours()*60+now.getMinutes();
-  const d = +$('dur').value; let fresh = 0;
-  for(let i=0;i<d;i++){ const m=(start+i)%1440; const was=[0,1,2].some(p=>marks[p].has(m)); if(!marks[me].has(m)){ if(!was) fresh++; setMark(me,m,true); } }
-  hour = now.getHours(); render();
-  toast(fresh ? `${fmt(start)} işlendi · ${fresh} yeni dakika! ${LINES[Math.floor(Math.random()*LINES.length)]}` : `${fmt(start)} işlendi ama bu dakikalar zaten doluydu`);
+  const now=new Date(), start=now.getHours()*60+now.getMinutes(), d=+$('dur').value; let fresh=0;
+  for(let i=0;i<d;i++){ const m=(start+i)%1440; if(!marks[me].has(m)){ if(![0,1,2].some(p=>marks[p].has(m))) fresh++; setMark(me,m,true); } }
+  hour=now.getHours(); render();
+  toast(fresh?`${fmt(start)} işlendi · ${fresh} yeni dakika! ${LINES[Math.floor(Math.random()*LINES.length)]}`:`${fmt(start)} işlendi ama bu dakikalar zaten doluydu`);
 }
 
-// ---- events ----
 $('day').addEventListener('click',e=>{ const r=e.target.closest('.row'); if(r){ hour=+r.dataset.h; render(); } });
 $('prev').addEventListener('click',()=>{ hour=(hour+23)%24; render(); });
 $('next').addEventListener('click',()=>{ hour=(hour+1)%24; render(); });
+let pending=null;
 $('hour').addEventListener('click',e=>{
   const c=e.target.closest('.cell'); if(!c) return;
   if(me===null){ toast('Önce kim olduğunu seç'); return; }
   if(!ready) return;
-  const m = hour*60 + +c.dataset.m;
+  const m=hour*60+ +c.dataset.m;
   if(!marks[me].has(m)){ setMark(me,m,true); return; }
-  pending = m; $('askText').textContent = fmt(m)+' silinsin mi?'; $('ask').classList.add('on'); $('askNo').focus();
+  pending=m; $('askText').textContent=fmt(m)+' silinsin mi?'; $('ask').classList.add('on'); $('askNo').focus();
 });
-let pending = null;
-const closeAsk = () => { pending = null; $('ask').classList.remove('on'); };
+const closeAsk=()=>{ pending=null; $('ask').classList.remove('on'); };
 $('askNo').addEventListener('click',closeAsk);
 $('ask').addEventListener('click',e=>{ if(e.target.id==='ask') closeAsk(); });
-addEventListener('keydown',e=>{ if(e.key==='Escape' && pending!==null) closeAsk(); });
-$('askYes').addEventListener('click',()=>{ const m=pending; closeAsk(); if(m!==null && me!==null){ setMark(me,m,false); toast(fmt(m)+' silindi'); } });
+addEventListener('keydown',e=>{ if(e.key==='Escape'&&pending!==null) closeAsk(); });
+$('askYes').addEventListener('click',()=>{ const m=pending; closeAsk(); if(m!==null&&me!==null){ setMark(me,m,false); toast(fmt(m)+' silindi'); } });
 $('who').addEventListener('click',e=>{ const b=e.target.closest('.pick'); if(!b) return; me=+b.dataset.p; try{localStorage.setItem('sig-me',me)}catch(x){} $('msg').textContent=names[me]+' olarak işliyorsun.'; render(); });
 $('lightBtn').addEventListener('click',lightUp);
-let nameTimer;
 $('names').addEventListener('input',e=>{
-  const p=+e.target.dataset.p; names[p]=e.target.value.trim()||['Melih','Evrim','Özgür'][p]; render();
-  clearTimeout(nameTimer); nameTimer=setTimeout(async()=>{
-    if(local){ saveLocal(); return; }
-    try{ await db.doc('config/names').set({names}); }catch(x){ toast('İsim kaydedilemedi'); }
-  },600);
+  const p=+e.target.dataset.p; const n=S.names.slice(); n[p]=e.target.value.trim()||DEFAULT_NAMES[p];
+  S.names=n; S.nv=Date.now(); save(); names=S.names; render(); publishSoon(800);
 });
 
-render(); renderNames();
+async function copy(text, okMsg){
+  try{ await navigator.clipboard.writeText(text); toast(okMsg); }
+  catch(e){ toast('Kopyalanamadı, elle seçip kopyala'); }
+}
+$('copyLink').addEventListener('click',()=>copy($('roomLink').value,'Link kopyalandı'));
+$('copyBackup').addEventListener('click',()=>copy('SIGARA1:'+btoa(unescape(encodeURIComponent(JSON.stringify(encode())))),'Yedek kodu kopyalandı'));
+$('restoreBtn').addEventListener('click',()=>{
+  const t=$('restoreText').value.trim().replace(/^SIGARA1:/,''); let o=null;
+  try{ o=JSON.parse(decodeURIComponent(escape(atob(t)))); }catch(e){}
+  if(!o||o.v!==1){ $('restoreMsg').textContent='Bu kod okunamadı.'; return; }
+  merge(o); save(); rebuild(); renderNames(); render(); publishSoon(); $('restoreText').value='';
+  $('restoreMsg').textContent='Yedek yüklendi, tabloya eklendi.';
+});
 
-// ---- connect ----
-const timer = setTimeout(()=>{ if(!ready){ $('mode').textContent='Bağlantı yavaş, bekleniyor…'; } },10000);
-(async()=>{
-  const c = window.claude;
-  db = c && c.use ? await c.use('db') : null;
-  if(!db){
-    local = true; loadLocal(); ready = true; clearTimeout(timer);
-    $('mode').textContent = 'Ortak kayıt kapalı: veriler sadece bu tarayıcıda tutuluyor.';
-    renderNames(); render(); return;
-  }
-  db.doc('config/names').onSnapshot(s=>{
-    if(s.exists){ const n=s.data().names; if(Array.isArray(n)&&n.length===3){ names=n.map(String); const f=document.activeElement; if(!(f&&f.id&&f.id.startsWith('name'))) renderNames(); render(); } }
-  }, ()=>{});
-  db.collection('marks').onSnapshot(snap=>{
-    const next=[new Set(),new Set(),new Set()];
-    snap.docs.forEach(d=>{ const v=d.data(); if(v && v.p>=0 && v.p<3 && v.m>=0 && v.m<1440) next[v.p].add(v.m); });
-    marks = next; ready = true; clearTimeout(timer);
-    $('mode').textContent = 'Canlı: üçünüz aynı tabloyu görüyor.';
-    render();
-  }, err=>{ clearTimeout(timer); $('mode').textContent='Tablo okunamadı. Sayfayı yeniden aç.'; });
-})();
+// ---- room ----
+async function sha(text){ const h=await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)); return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join(''); }
+function readHash(){ const m=location.hash.match(/oda=([A-Za-z0-9]{8,64})/); return m?m[1]:null; }
+async function enter(code){
+  room=code; try{ localStorage.setItem('sig-room',code); }catch(e){}
+  if(readHash()!==code) history.replaceState(null,'',location.pathname+location.search+'#oda='+code);
+  topic='sigara-'+(await sha('sigara-tablosu:'+code)).slice(0,32);
+  storeKey='sig2-'+topic;
+  $('roomLink').value=location.origin+location.pathname+'#oda='+code;
+  $('setup').classList.remove('on');
+  load(); rebuild(); ready=true; renderNames(); render(); status(); connect();
+}
+function newCode(){ const a='abcdefghijkmnpqrstuvwxyz23456789'; const r=crypto.getRandomValues(new Uint8Array(16)); return [...r].map(x=>a[x%a.length]).join(''); }
+$('newRoom').addEventListener('click',()=>enter(newCode()));
+$('joinRoom').addEventListener('click',()=>{ const c=$('roomCode').value.trim().replace(/.*oda=/,''); if(/^[A-Za-z0-9]{8,64}$/.test(c)) enter(c); else toast('Kod geçersiz'); });
+addEventListener('hashchange',()=>{ const c=readHash(); if(c&&c!==room) enter(c); });
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && topic && (!es || es.readyState===2)) connect(); });
+
+rebuild(); render(); renderNames();
+let saved=null; try{ saved=localStorage.getItem('sig-room'); }catch(e){}
+const start = readHash() || saved;
+if(start) enter(start); else $('setup').classList.add('on');
 }
 </script>
 </body>
