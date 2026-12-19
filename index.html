@@ -300,7 +300,14 @@ function load(){
   // minutes logged before the cigarette log existed become cigarettes once (same time on every phone, so no doubles)
   if(!S.mg){ eventsFromMinutes(); S.mg=1; }
 }
-function eventsFromMinutes(){ for(let p=0;p<3;p++) for(const m in S.A[p]){ const t=S.A[p][m]; if(t>1.5e12 && isOn(p,+m)) addEv(p,t); } }
+// Only for minutes from before the cigarette log existed: a minute that already has a cigarette of that player
+// (logged or taken back) is skipped, so a tap on a past minute never turns into a second, made-up cigarette.
+function eventsFromMinutes(){
+  for(let p=0;p<3;p++){
+    const have=new Set(S.E[p].map(t=>trMin(t)));
+    for(const m in S.A[p]){ const t=S.A[p][m]; if(t>1.5e12 && isOn(p,+m) && !have.has(+m)){ addEv(p,t); have.add(+m); } }
+  }
+}
 
 // ---- network: api.php on the hosting when it answers, otherwise ntfy.sh (no account) ----
 let sendTimer=null, dirty=false, mode=null, rev=-1, pollTimer=null, sendErr='';
@@ -642,9 +649,9 @@ function lightUp(){
 $('day').addEventListener('click',e=>{ const r=e.target.closest('.row'); if(r){ hour=+r.dataset.h; render(); } });
 $('prev').addEventListener('click',()=>{ hour=(hour+23)%24; render(); });
 $('next').addEventListener('click',()=>{ hour=(hour+1)%24; render(); });
-let pending=null, askFn=null;
+let pending=null, askFn=null, askAt=0;
 function openAsk(text, sub, yes, fn, color){
-  askFn=fn; pending=true; $('askText').textContent=text; $('askSub').textContent=sub;
+  askFn=fn; pending=true; askAt=Date.now(); $('askText').textContent=text; $('askSub').textContent=sub;
   $('askYes').textContent=yes; $('askYes').style.background=color||''; $('ask').classList.add('on'); $('askNo').focus();
 }
 $('hour').addEventListener('click',e=>{
@@ -664,7 +671,7 @@ const closeAsk=()=>{ pending=null; askFn=null; $('ask').classList.remove('on'); 
 $('askNo').addEventListener('click',closeAsk);
 $('ask').addEventListener('click',e=>{ if(e.target.id==='ask') closeAsk(); });
 addEventListener('keydown',e=>{ if(e.key==='Escape'&&pending!==null) closeAsk(); });
-$('askYes').addEventListener('click',()=>{ const f=askFn; closeAsk(); if(f) f(); });
+$('askYes').addEventListener('click',()=>{ if(Date.now()-askAt<700) return; const f=askFn; closeAsk(); if(f) f(); });
 // who am I: ask first; switching away takes back the presence the wrong pick caused
 $('who').addEventListener('click',e=>{
   const b=e.target.closest('.pick'); if(!b) return; const p=+b.dataset.p; if(p===me) return;
@@ -708,7 +715,7 @@ async function moveOldRooms(codes){
     if(!d || !d.A) continue;
     if(mergeFull(d)) moved=true;
   }
-  eventsFromMinutes();
+  if(moved) eventsFromMinutes();
   try{ localStorage.removeItem('sig-room'); }catch(e){}
   if(moved){ save(); rebuild(); renderNames(); render(); toast('Eski odadaki girdiler ortak tabloya aktarıldı'); }
   return moved;
