@@ -167,7 +167,7 @@ textarea{width:100%;min-height:70px;font:13px/1.4 ui-monospace,monospace;backgro
   <div class="row2"><input id="roomCode" placeholder="Oda kodu" aria-label="Oda kodu"><button id="joinRoom">Gir</button></div>
 </div></div>
 <div class="ask" id="ask" role="dialog" aria-modal="true" aria-labelledby="askText"><div>
-  <p id="askText">Silinsin mi?</p><small>Bu dakika tablodan çıkar, kalan sayısı artar.</small>
+  <p id="askText">Silinsin mi?</p><small id="askSub">Bu dakika tablodan çıkar, kalan sayısı artar.</small>
   <nav><button id="askNo">Vazgeç</button><button id="askYes">Sil</button></nav>
 </div></div>
 
@@ -199,7 +199,7 @@ let marks = [new Set(),new Set(),new Set()];
 let me = null; try{ const v = localStorage.getItem('sig-me'); if(v!==null) me = +v; }catch(e){}
 let hour = Math.floor(trMin()/60);
 // presence: seen[p] = last time player p had the page open; skew = server clock minus this phone's clock
-let seen = [0,0,0], skew = 0;
+let seen = [0,0,0], off = [0,0,0], skew = 0;
 let ready = false, room = null, topic = null, storeKey = null, es = null, live = false;
 
 const isOn = (p,m) => (S.A[p][m]||0) > (S.D[p][m]||0);
@@ -259,14 +259,18 @@ function mergeFull(o){
 }
 function applyServer(j){
   if(j.rev!==undefined) rev=j.rev;
-  takeSeen(j);
+  takeSeen(j); renderCrew();
   if(j.state && mergeFull(j.state)){ save(); rebuild(); renderNamesIfIdle(); render(); }
   // the server lacks something this phone has (offline edits, an old copy): send it
   if(j.state && hasData() && JSON.stringify(serverView(j.state))!==JSON.stringify(S)) publishSoon(600);
 }
 function serverView(st){ const keep=S; S={A:[{},{},{}],D:[{},{},{}],names:DEFAULT_NAMES.slice(),nv:0}; mergeFull(st); const v=S; S=keep; return v; }
 const api = q => 'api.php?oda='+encodeURIComponent(room)+(me!==null && document.visibilityState==='visible' ? '&ben='+me : '')+(q||'');
-function takeSeen(j){ if(Array.isArray(j.seen)){ if(+j.now) skew = +j.now - Date.now(); j.seen.forEach((t,p)=>markSeen(p,t)); } }
+function takeSeen(j){
+  if(+j.now) skew = +j.now - Date.now();
+  if(Array.isArray(j.seen)) j.seen.forEach((t,p)=>{ t=+t; if(t<seen[p] && Array.isArray(j.off) && +j.off[p]>=seen[p]) seen[p]=t; else markSeen(p,t); });
+  if(Array.isArray(j.off)) j.off.forEach((t,p)=>{ if(+t>off[p]) off[p]=+t; });
+}
 async function tryServer(){
   try{
     const r = await fetch(api('&rev=-1'), {cache:'no-store'});
@@ -317,6 +321,7 @@ function connect(){
     let j; try{ j=JSON.parse(e.data); }catch(x){ return; }
     if(j.event!=='message' || typeof j.message!=='string') return;
     let o; try{ o=JSON.parse(j.message); }catch(x){ return; }
+    if(o && Array.isArray(o.undo)){ if(applyUndo(+o.undo[0], +o.undo[1], +o.undo[2])) renderCrew(); return; }
     if(o && o.hb){ if(Array.isArray(o.hb) && markSeen(+o.hb[0], Math.min(+o.hb[1], Date.now()+60000))) renderCrew(); return; }
     if(merge(o)){ save(); rebuild(); renderNamesIfIdle(); render(); }
     // the sender is missing something we have: send our copy (debounced, so a burst of old messages costs one send)
@@ -384,10 +389,24 @@ const ONLINE_MS = () => mode==='server' ? 20000 : 300000;
 function renderCrew(){
   const now = Date.now()+skew;
   $('crew').innerHTML = names.map((n,p)=>{
-    const t = seen[p], on = t && now-t < ONLINE_MS();
+    const t = seen[p], on = t && t > off[p] && now-t < ONLINE_MS();
     return `<div class="mate${on?' on':''}"><span class="pres" style="${on?'':'background:'+COLORS[p]+';opacity:.35'}"></span><span><b>${esc(n)}${p===me?' (sen)':''}</b><small>${on?'çevrimiçi':seenText(t)}</small></span></div>`;
   }).join('');
   $('clock').textContent = 'Türkiye saati '+fmt(trMin());
+}
+// "p was not really here": mark p offline at time t and put back the last-seen value from before the mistake
+function applyUndo(p, t, prev){
+  if(!(p>=0&&p<3)) return false;
+  if(t>off[p]) off[p]=t;
+  if(seen[p]<=t){ seen[p]=Math.max(0,+prev||0); }
+  try{ localStorage.setItem(storeKey+'-seen',JSON.stringify(seen)); localStorage.setItem(storeKey+'-off',JSON.stringify(off)); }catch(e){}
+  return true;
+}
+function undoSeen(p, prev){
+  const t = Date.now()+skew;
+  applyUndo(p, t, prev); renderCrew();
+  if(mode==='server') fetch('api.php?oda='+encodeURIComponent(room)+'&undo='+p+'&prev='+Math.round(prev)+'&t='+Math.round(t),{cache:'no-store'}).catch(()=>{});
+  else if(mode==='ntfy') fetch(NTFY+topic,{method:'POST',body:JSON.stringify({v:1, undo:[p, t, prev]})}).catch(()=>{});
 }
 function markSeen(p,t){ if(p>=0&&p<3&&+t>seen[p]){ seen[p]=+t; try{ localStorage.setItem(storeKey+'-seen',JSON.stringify(seen)); }catch(e){} return true; } return false; }
 function renderNames(){
@@ -415,21 +434,42 @@ function lightUp(){
 $('day').addEventListener('click',e=>{ const r=e.target.closest('.row'); if(r){ hour=+r.dataset.h; render(); } });
 $('prev').addEventListener('click',()=>{ hour=(hour+23)%24; render(); });
 $('next').addEventListener('click',()=>{ hour=(hour+1)%24; render(); });
-let pending=null;
+let pending=null, askFn=null;
+function openAsk(text, sub, yes, fn, color){
+  askFn=fn; pending=true; $('askText').textContent=text; $('askSub').textContent=sub;
+  $('askYes').textContent=yes; $('askYes').style.background=color||''; $('ask').classList.add('on'); $('askNo').focus();
+}
 $('hour').addEventListener('click',e=>{
   const c=e.target.closest('.cell'); if(!c) return;
   if(me===null){ toast('Önce kim olduğunu seç'); return; }
   if(!ready) return;
   const m=hour*60+ +c.dataset.m;
   if(!marks[me].has(m)){ setMark(me,m,true); return; }
-  pending=m; $('askText').textContent=fmt(m)+' silinsin mi?'; $('ask').classList.add('on'); $('askNo').focus();
+  openAsk(fmt(m)+' silinsin mi?','Bu dakika tablodan çıkar, kalan sayısı artar.','Sil',()=>{ if(me!==null){ setMark(me,m,false); toast(fmt(m)+' silindi'); } });
 });
-const closeAsk=()=>{ pending=null; $('ask').classList.remove('on'); };
+const closeAsk=()=>{ pending=null; askFn=null; $('ask').classList.remove('on'); };
 $('askNo').addEventListener('click',closeAsk);
 $('ask').addEventListener('click',e=>{ if(e.target.id==='ask') closeAsk(); });
 addEventListener('keydown',e=>{ if(e.key==='Escape'&&pending!==null) closeAsk(); });
-$('askYes').addEventListener('click',()=>{ const m=pending; closeAsk(); if(m!==null&&me!==null){ setMark(me,m,false); toast(fmt(m)+' silindi'); } });
-$('who').addEventListener('click',e=>{ const b=e.target.closest('.pick'); if(!b) return; me=+b.dataset.p; try{localStorage.setItem('sig-me',me)}catch(x){} if(mode==='server') poll(); else heartbeat(true); $('msg').textContent=names[me]+' olarak işliyorsun.'; render(); });
+$('askYes').addEventListener('click',()=>{ const f=askFn; closeAsk(); if(f) f(); });
+// who am I: ask first; switching away takes back the presence the wrong pick caused
+$('who').addEventListener('click',e=>{
+  const b=e.target.closest('.pick'); if(!b) return; const p=+b.dataset.p; if(p===me) return;
+  openAsk(names[p]+' olarak mı gireceksin?', 'Bu telefonda '+names[p]+' olarak görüneceksin ve dakikalar '+names[p]+' adına işlenecek.', 'Evet, '+names[p]+' benim', ()=>pickMe(p), COLORS[p]);
+});
+function pickMe(p){
+  const old=me;
+  if(old!==null){
+    let rec=null; try{ rec=JSON.parse(localStorage.getItem('sig-pick')||'null'); }catch(e){}
+    // a recent pick (or one made before this feature existed) is treated as a mistake: restore what was there before it
+    const prev = rec && rec.p===old ? (Date.now()-rec.at < 30*60000 ? rec.prev : Date.now()) : 0;
+    undoSeen(old, prev);
+  }
+  const before = seen[p];
+  me=p; try{ localStorage.setItem('sig-me',me); localStorage.setItem('sig-pick',JSON.stringify({p, prev:before, at:Date.now()})); }catch(x){}
+  if(mode==='server') poll(); else heartbeat(true);
+  $('msg').textContent=names[me]+' olarak işliyorsun.'; render();
+}
 $('lightBtn').addEventListener('click',lightUp);
 $('names').addEventListener('input',e=>{
   const p=+e.target.dataset.p; const n=S.names.slice(); n[p]=e.target.value.trim()||DEFAULT_NAMES[p];
@@ -461,7 +501,9 @@ async function enter(code){
   $('roomLink').value=location.origin+location.pathname+'#oda='+code;
   $('setup').classList.remove('on');
   if(es){ es.close(); es=null; } clearInterval(pollTimer); rev=-1;
-  seen=[0,0,0]; try{ const v=JSON.parse(localStorage.getItem(storeKey+'-seen')||'null'); if(Array.isArray(v)) v.forEach((t,p)=>markSeen(p,t)); }catch(e){}
+  seen=[0,0,0]; off=[0,0,0];
+  try{ const v=JSON.parse(localStorage.getItem(storeKey+'-seen')||'null'); if(Array.isArray(v)) v.forEach((t,p)=>markSeen(p,t)); }catch(e){}
+  try{ const v=JSON.parse(localStorage.getItem(storeKey+'-off')||'null'); if(Array.isArray(v)) v.forEach((t,p)=>{ if(+t>off[p]) off[p]=+t; }); }catch(e){}
   load(); rebuild(); ready=true; renderNames(); render(); status(); startNet();
 }
 function newCode(){ const a='abcdefghijkmnpqrstuvwxyz23456789'; const r=crypto.getRandomValues(new Uint8Array(16)); return [...r].map(x=>a[x%a.length]).join(''); }

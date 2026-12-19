@@ -68,18 +68,27 @@ fclose($fp);
 
 // Son görülme: istek "ben=0|1|2" taşıyorsa o oyuncunun zamanı sunucu saatiyle güncellenir (ayrı dosyada, tabloya dokunmaz).
 $now = (int)round(microtime(true) * 1000);
-$seen = [0, 0, 0];
+// "undo=p&prev=X": p yanlışlıkla seçildi; p çevrimdışı sayılır ve son görülmesi X'e geri döner (arada gerçekten girmediyse).
+$seen = [0, 0, 0]; $off = [0, 0, 0];
 $sf = @fopen(substr($file, 0, -5) . '-seen.json', 'c+');
 if ($sf) {
   $ben = isset($_GET['ben']) && is_numeric($_GET['ben']) ? (int)$_GET['ben'] : -1;
-  $write = $ben >= 0 && $ben < 3;
+  $undo = isset($_GET['undo']) && is_numeric($_GET['undo']) ? (int)$_GET['undo'] : -1;
+  $write = ($ben >= 0 && $ben < 3) || ($undo >= 0 && $undo < 3);
   flock($sf, $write ? LOCK_EX : LOCK_SH);
   $r = json_decode(stream_get_contents($sf), true);
-  if (is_array($r) && count($r) === 3) $seen = array_map('intval', array_values($r));
-  if ($write) { $seen[$ben] = $now; ftruncate($sf, 0); rewind($sf); fwrite($sf, json_encode($seen)); fflush($sf); }
+  if (is_array($r) && isset($r['seen'], $r['off'])) { $seen = array_map('intval', $r['seen']); $off = array_map('intval', $r['off']); }
+  elseif (is_array($r) && count($r) === 3) $seen = array_map('intval', array_values($r));
+  if ($undo >= 0 && $undo < 3) {
+    $off[$undo] = $now;
+    $prev = isset($_GET['prev']) && is_numeric($_GET['prev']) ? max(0, min((int)$_GET['prev'], $now)) : 0;
+    if ($seen[$undo] <= $now) $seen[$undo] = $prev;
+  }
+  if ($ben >= 0 && $ben < 3 && $ben !== $undo) $seen[$ben] = $now;
+  if ($write) { ftruncate($sf, 0); rewind($sf); fwrite($sf, json_encode(['seen' => $seen, 'off' => $off])); fflush($sf); }
   flock($sf, LOCK_UN); fclose($sf);
 }
 
 $rev = (int)$st['rev'];
-if (!$post && isset($_GET['rev']) && (int)$_GET['rev'] === $rev) { echo json_encode(['ok' => true, 'rev' => $rev, 'same' => true, 'seen' => $seen, 'now' => $now]); exit; }
-echo json_encode(['ok' => true, 'rev' => $rev, 'seen' => $seen, 'now' => $now, 'state' => ['A' => $st['A'], 'D' => $st['D'], 'names' => $st['names'], 'nv' => $st['nv']]]);
+if (!$post && isset($_GET['rev']) && (int)$_GET['rev'] === $rev) { echo json_encode(['ok' => true, 'rev' => $rev, 'same' => true, 'seen' => $seen, 'off' => $off, 'now' => $now]); exit; }
+echo json_encode(['ok' => true, 'rev' => $rev, 'seen' => $seen, 'off' => $off, 'now' => $now, 'state' => ['A' => $st['A'], 'D' => $st['D'], 'names' => $st['names'], 'nv' => $st['nv']]]);
