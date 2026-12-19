@@ -139,7 +139,7 @@ textarea{width:100%;min-height:70px;font:13px/1.4 ui-monospace,monospace;backgro
     </section>
     <section class="card" style="margin-top:16px">
       <h2>Yedek</h2>
-      <p class="note" style="margin-top:0">Tablo her telefonda ayrı ayrı saklanıyor, biriniz sayfayı açınca diğerlerine gidiyor. Garanti olsun diye arada bir yedek kodunu kopyalayıp bir yere (WhatsApp'ta kendine) yapıştır.</p>
+      <p class="note" style="margin-top:0">Tablo sunucuda ve her telefonda ayrıca saklanıyor. Garanti olsun diye arada bir yedek kodunu kopyalayıp bir yere (WhatsApp'ta kendine) yapıştır.</p>
       <div class="row2"><button id="copyBackup">Yedek kodunu kopyala</button></div>
       <textarea id="restoreText" placeholder="Yedek kodunu buraya yapıştır" aria-label="Yedek kodu" style="margin-top:8px"></textarea>
       <div class="row2"><button id="restoreBtn">Yedeği yükle</button></div>
@@ -214,13 +214,74 @@ function merge(o){
 function save(){ try{ localStorage.setItem(storeKey, JSON.stringify(S)); }catch(e){} }
 function load(){ try{ const d=JSON.parse(localStorage.getItem(storeKey)||'null'); if(d&&d.A&&d.D){ S={A:d.A,D:d.D,names:d.names||S.names,nv:d.nv||0}; } }catch(e){} }
 
-// ---- network (ntfy.sh, no account) ----
-let sendTimer=null, dirty=false;
+// ---- network: api.php on the hosting when it answers, otherwise ntfy.sh (no account) ----
+let sendTimer=null, dirty=false, mode=null, rev=-1, pollTimer=null;
 function publishSoon(ms=400){ dirty=true; clearTimeout(sendTimer); sendTimer=setTimeout(publish, ms); }
 async function publish(){
   if(!topic) return;
+  if(mode==='server') return pushServer();
   try{ const r = await fetch(NTFY+topic, {method:'POST', body:JSON.stringify(encode())}); if(!r.ok) throw 0; dirty=false; status(); }
   catch(e){ dirty=true; status(); }
+}
+// merge a full state from the server: keep the newest time for every add and delete
+function mergeFull(o){
+  if(!o) return false; let changed=false;
+  for(const k of ['A','D']) for(let p=0;p<3;p++){
+    const src=o[k]&&o[k][p]; if(!src||typeof src!=='object') continue;
+    for(const [mk,tv] of Object.entries(src)){ const m=+mk, t=+tv;
+      if(Number.isInteger(m)&&m>=0&&m<1440&&t>0&&t>(S[k][p][m]||0)){ S[k][p][m]=t; changed=true; } }
+  }
+  if(+o.nv>S.nv && Array.isArray(o.names) && o.names.length===3){ S.names=o.names.map(x=>String(x).slice(0,20)); S.nv=+o.nv; changed=true; }
+  return changed;
+}
+function applyServer(j){
+  if(j.rev!==undefined) rev=j.rev;
+  if(j.state && mergeFull(j.state)){ save(); rebuild(); renderNamesIfIdle(); render(); }
+  // the server lacks something this phone has (offline edits, an old copy): send it
+  if(j.state && hasData() && JSON.stringify(serverView(j.state))!==JSON.stringify(S)) publishSoon(600);
+}
+function serverView(st){ const keep=S; S={A:[{},{},{}],D:[{},{},{}],names:DEFAULT_NAMES.slice(),nv:0}; mergeFull(st); const v=S; S=keep; return v; }
+const api = q => 'api.php?oda='+encodeURIComponent(room)+(q||'');
+async function tryServer(){
+  try{
+    const r = await fetch(api('&rev=-1'), {cache:'no-store'});
+    if(!r.ok || !/json/.test(r.headers.get('content-type')||'')) return null;
+    const j = await r.json(); return j && j.ok ? j : null;
+  }catch(e){ return null; }
+}
+async function poll(){
+  if(document.visibilityState!=='visible') return;
+  try{ const r=await fetch(api('&rev='+rev),{cache:'no-store'}); const j=await r.json(); if(!j.ok) throw 0; live=true; applyServer(j); }
+  catch(e){ live=false; }
+  status();
+}
+async function pushServer(){
+  try{
+    const r=await fetch(api(''),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(S)});
+    const j=await r.json(); if(!j.ok) throw 0;
+    dirty=false; live=true; rev=j.rev; if(mergeFull(j.state)){ save(); rebuild(); renderNamesIfIdle(); render(); }
+  }catch(e){ dirty=true; live=false; }
+  status();
+}
+// one-time move: when the server's room is empty, pick up the last 12 hours from ntfy
+async function importFromNtfy(){
+  try{
+    const r=await fetch(NTFY+topic+'/json?poll=1&since=12h'); const t=await r.text(); let got=false;
+    t.split('\n').forEach(line=>{ try{ const j=JSON.parse(line); if(j.event==='message') got = merge(JSON.parse(j.message)) || got; }catch(e){} });
+    if(got){ save(); rebuild(); renderNames(); render(); }
+  }catch(e){}
+}
+async function startNet(){
+  const j = await tryServer();
+  if(j){
+    mode='server'; live=true;
+    const empty = !j.state || !['A','D'].some(k=>(j.state[k]||[]).some(o=>o && Object.keys(o).length));
+    if(empty) await importFromNtfy();
+    applyServer(j);
+    if(hasData()) publishSoon(300);
+    clearInterval(pollTimer); pollTimer=setInterval(poll, 4000);
+    status();
+  } else { mode='ntfy'; connect(); }
 }
 function connect(){
   if(es) es.close();
@@ -240,7 +301,7 @@ function view(o){ const keep=S; S={A:[{},{},{}],D:[{},{},{}],names:DEFAULT_NAMES
 const hasData = () => S.A.some(o=>Object.keys(o).length) || S.nv>0;
 function status(){
   const el=$('mode');
-  if(live && !dirty){ el.textContent='Canlı: üçünüz aynı tabloyu görüyor.'; el.className='note ok'; }
+  if(live && !dirty){ el.textContent=mode==='server'?'Canlı: tablo sunucuda kayıtlı, üçünüz aynı tabloyu görüyor.':'Canlı: üçünüz aynı tabloyu görüyor.'; el.className='note ok'; }
   else if(live){ el.textContent='Gönderiliyor…'; el.className='note'; }
   else { el.textContent='Bağlantı yok. Değişiklikler bu telefonda saklanıyor, bağlanınca gönderilecek.'; el.className='note bad'; }
 }
@@ -351,13 +412,17 @@ async function enter(code){
   storeKey='sig2-'+topic;
   $('roomLink').value=location.origin+location.pathname+'#oda='+code;
   $('setup').classList.remove('on');
-  load(); rebuild(); ready=true; renderNames(); render(); status(); connect();
+  if(es){ es.close(); es=null; } clearInterval(pollTimer); rev=-1;
+  load(); rebuild(); ready=true; renderNames(); render(); status(); startNet();
 }
 function newCode(){ const a='abcdefghijkmnpqrstuvwxyz23456789'; const r=crypto.getRandomValues(new Uint8Array(16)); return [...r].map(x=>a[x%a.length]).join(''); }
 $('newRoom').addEventListener('click',()=>enter(newCode()));
 $('joinRoom').addEventListener('click',()=>{ const c=$('roomCode').value.trim().replace(/.*oda=/,''); if(/^[A-Za-z0-9]{8,64}$/.test(c)) enter(c); else toast('Kod geçersiz'); });
 addEventListener('hashchange',()=>{ const c=readHash(); if(c&&c!==room) enter(c); });
-document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && topic && (!es || es.readyState===2)) connect(); });
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState!=='visible' || !topic) return;
+  if(mode==='server') poll(); else if(mode==='ntfy' && (!es || es.readyState===2)) connect();
+});
 
 rebuild(); render(); renderNames();
 let saved=null; try{ saved=localStorage.getItem('sig-room'); }catch(e){}
