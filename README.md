@@ -3,7 +3,10 @@
 Üç arkadaşın (Melih, Evrim, Özgür) sigara içtiği her dakikayı 24 saat × 60 dakikalık ortak bir tabloya işlediği oyun. Amaç 00:00–23:59 arasındaki 1440 dakikanın hepsini doldurmak.
 
 - Herkesin bir rengi var: kırmızı, yeşil, mavi. İki kişi aynı dakikadaysa kutu sarı, üçü birden içtiyse beyaz yanar.
-- "Şimdi yaktım" şu anki dakikadan başlayarak seçilen süreyi (varsayılan 5 dk) işler. Saat panelinden tek tek dakika eklenir; kendi dakikanı silerken onay sorulur.
+- "Şimdi yaktım" şu anki dakikayı (Türkiye saati) işler ve bir sigara sayar. Aynı dakikada tekrar basmak da ayrı sigara sayılır. Saat panelinden tek tek dakika eklenir; kendi dakikanı silerken onay sorulur.
+- Sayaçlar: bugün, son 7 gün, saat haritası, rozetler ve rekorlar, akış (son 24 saatteki kendi sigaranı geri alabilirsin).
+- Para: paket fiyatı (varsayılan 150 ₺, 20 dal) üzerinden kişi başı ve toplam harcama. Fiyat sayfadan değiştirilebilir, herkese geçer.
+- Üstte kimin çevrimiçi olduğu ve son görülme zamanları görünür.
 
 ## Nasıl çalışır
 Sayfa iki şekilde çalışır, kendisi seçer:

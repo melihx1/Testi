@@ -30,6 +30,9 @@ $st = $raw ? json_decode($raw, true) : null;
 if (!is_array($st) || !isset($st['A'], $st['D'])) {
   $st = ['rev' => 0, 'A' => [[], [], []], 'D' => [[], [], []], 'names' => null, 'nv' => 0];
 }
+// E: her oyuncunun sigara kayıtları (ms), X: geri alınan kayıtlar. Sadece eklenir, hiçbir istek silemez.
+foreach (['E', 'X'] as $k) if (!isset($st[$k]) || !is_array($st[$k]) || count($st[$k]) !== 3) $st[$k] = [[], [], []];
+if (!isset($st['price'])) { $st['price'] = 150; $st['pv'] = 0; }
 
 if ($post) {
   $body = file_get_contents('php://input', false, null, 0, 600000);
@@ -49,6 +52,23 @@ if ($post) {
         if ($t > $old) { $st[$k][$p][$m] = $t; $changed = true; }
       }
     }
+  }
+  $max = (int)round(microtime(true) * 1000) + 86400000;
+  foreach (['E', 'X'] as $k) {
+    if (!isset($in[$k]) || !is_array($in[$k])) continue;
+    for ($p = 0; $p < 3; $p++) {
+      if (!isset($in[$k][$p]) || !is_array($in[$k][$p])) continue;
+      $have = array_flip($st[$k][$p]);
+      foreach (array_slice($in[$k][$p], 0, 20000) as $t) {
+        if (!is_numeric($t)) continue; $t = (int)$t;
+        if ($t < 1500000000000 || $t > $max || isset($have[$t])) continue;
+        $st[$k][$p][] = $t; $have[$t] = 1; $changed = true;
+      }
+    }
+  }
+  if (isset($in['pv'], $in['price']) && is_numeric($in['pv']) && is_numeric($in['price'])
+      && (int)$in['pv'] > (int)$st['pv'] && $in['price'] > 0 && $in['price'] < 100000) {
+    $st['price'] = round((float)$in['price'], 2); $st['pv'] = (int)$in['pv']; $changed = true;
   }
   if (isset($in['nv'], $in['names']) && is_numeric($in['nv']) && (int)$in['nv'] > (int)$st['nv']
       && is_array($in['names']) && count($in['names']) === 3) {
@@ -91,4 +111,4 @@ if ($sf) {
 
 $rev = (int)$st['rev'];
 if (!$post && isset($_GET['rev']) && (int)$_GET['rev'] === $rev) { echo json_encode(['ok' => true, 'rev' => $rev, 'same' => true, 'seen' => $seen, 'off' => $off, 'now' => $now]); exit; }
-echo json_encode(['ok' => true, 'rev' => $rev, 'seen' => $seen, 'off' => $off, 'now' => $now, 'state' => ['A' => $st['A'], 'D' => $st['D'], 'names' => $st['names'], 'nv' => $st['nv']]]);
+echo json_encode(['ok' => true, 'rev' => $rev, 'seen' => $seen, 'off' => $off, 'now' => $now, 'state' => ['A' => $st['A'], 'D' => $st['D'], 'E' => $st['E'], 'X' => $st['X'], 'names' => $st['names'], 'nv' => $st['nv'], 'price' => $st['price'], 'pv' => $st['pv']]]);

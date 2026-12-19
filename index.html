@@ -90,7 +90,35 @@ textarea{width:100%;min-height:70px;font:13px/1.4 ui-monospace,monospace;backgro
 .mate.on small{color:#3ddc6b}
 .clock{color:var(--mute);font-size:14px;margin-top:2px}
 .cell.now{outline:2px solid var(--ember);outline-offset:-2px}
-.mins i.now{outline:1px solid var(--ember)}.bad{color:var(--two)}
+.mins i.now{outline:1px solid var(--ember)}
+.more{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;margin-top:16px}
+.big{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:baseline}
+.big div{display:grid}.big b{font:400 40px/1 Anton,Impact,sans-serif}.big small{color:var(--mute);font-size:13px}
+.money{color:var(--two)}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;height:150px;margin-top:8px}
+.week .col{display:flex;flex-direction:column;justify-content:flex-end;height:100%;gap:1px}
+.week .col i{display:block;border-radius:3px 3px 0 0}
+.wl{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;font-size:12px;color:var(--mute);text-align:center;margin-top:4px}
+.wl b{display:block;color:var(--ink);font-size:13px}
+.hours{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;align-items:end;height:110px;margin-top:8px}
+.hours .col{display:flex;flex-direction:column;justify-content:flex-end;height:100%;gap:1px}
+.hours .col i{display:block}
+.hl{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;font-size:10px;color:var(--mute);text-align:center;margin-top:3px}
+.badges{display:grid;gap:12px}
+.badges h3{margin:0 0 6px;font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:13px;border-radius:999px;padding:4px 10px;border:1px solid var(--line);color:var(--mute);opacity:.5}
+.chip.got{opacity:1;color:var(--ink);border-color:var(--ember);background:#ff6a2b22}
+.recs{display:grid;gap:6px;margin-top:14px;font-size:15px}
+.recs div{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:6px}
+.feed{display:grid;gap:6px;max-height:420px;overflow:auto;margin:0;padding:0;list-style:none}
+.feed li{display:flex;align-items:center;gap:10px;background:#1a1412;border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:15px}
+.feed .dot{width:10px;height:10px;border-radius:50%;flex:none}
+.feed span.t{color:var(--mute);font-size:13px;margin-left:auto;white-space:nowrap}
+.feed em{font-style:normal;font-size:12px;border-radius:6px;padding:1px 6px;background:var(--two);color:#1a1412}
+.feed button{min-height:32px;padding:0 10px;font-size:13px}
+.empty{color:var(--mute);font-size:14px}
+#moneyRows .st{grid-template-columns:minmax(0,7em) minmax(0,1fr) auto}.bad{color:var(--two)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -129,22 +157,58 @@ textarea{width:100%;min-height:70px;font:13px/1.4 ui-monospace,monospace;backgro
       <p class="note">Boş bir dakikaya dokun, kendi rengine boyansın. Kendi dakikanı silmek istersen onay sorulur.</p>
     </section>
     <section class="card" style="margin-top:16px">
-      <h2>Skor</h2>
+      <h2>Dakika skoru</h2>
       <div class="stats" id="stats"></div>
       <h2 style="margin-top:18px">Kalan dakikalar</h2>
       <div class="left" id="leftList"></div>
     </section>
-    <section class="card" style="margin-top:16px">
+  </aside>
+</div>
+
+<div class="more">
+  <section class="card">
+    <h2>Bugün</h2>
+    <div class="big" id="today"></div>
+    <h2 style="margin-top:18px">Son 7 gün</h2>
+    <div class="week" id="week"></div>
+    <div class="wl" id="weekL"></div>
+  </section>
+  <section class="card">
+    <h2>Para nereye gitti</h2>
+    <div class="big" id="money"></div>
+    <div class="stats" id="moneyRows"></div>
+    <p class="note" id="moneyNote"></p>
+  </section>
+  <section class="card">
+    <h2>Saat haritası</h2>
+    <p class="note" id="hoursNote" style="margin-top:0"></p>
+    <div class="hours" id="hours"></div>
+    <div class="hl" id="hoursL"></div>
+  </section>
+  <section class="card">
+    <h2>Rozetler ve rekorlar</h2>
+    <div class="badges" id="badges"></div>
+    <div class="recs" id="recs"></div>
+  </section>
+  <section class="card">
+    <h2>Akış</h2>
+    <ul class="feed" id="feed"></ul>
+  </section>
+</div>
+<div class="more">
+    <section class="card">
       <h2>İsimler</h2>
       <div class="names" id="names"></div>
+      <label class="note" for="price" style="display:block;margin-top:14px">Paket fiyatı (20'lik, ₺)</label>
+      <div class="row2" style="margin-top:4px"><input id="price" type="number" min="1" step="0.5" inputmode="decimal" aria-label="Paket fiyatı"><span class="note" id="perStick" style="align-self:center;margin:0"></span></div>
       <p class="note" id="mode">Bağlanıyor…</p>
     </section>
-    <section class="card" style="margin-top:16px">
+    <section class="card">
       <h2>Arkadaşları çağır</h2>
       <p class="note" style="margin-top:0">Bu linki Evrim'e ve Özgür'e at. Açan direkt bu tabloya girer, hesap gerekmez. Linki başkasına verme.</p>
       <div class="row2"><input id="roomLink" readonly aria-label="Oda linki"><button id="copyLink">Linki kopyala</button></div>
     </section>
-    <section class="card" style="margin-top:16px">
+    <section class="card">
       <h2>Yedek</h2>
       <p class="note" style="margin-top:0">Tablo sunucuda ve her telefonda ayrıca saklanıyor. Garanti olsun diye arada bir yedek kodunu kopyalayıp bir yere (WhatsApp'ta kendine) yapıştır.</p>
       <div class="row2"><button id="copyBackup">Yedek kodunu kopyala</button></div>
@@ -152,7 +216,6 @@ textarea{width:100%;min-height:70px;font:13px/1.4 ui-monospace,monospace;backgro
       <div class="row2"><button id="restoreBtn">Yedeği yükle</button></div>
       <p class="note" id="restoreMsg" aria-live="polite"></p>
     </section>
-  </aside>
 </div>
 </main>
 <div class="toast" id="toast"></div>
@@ -190,7 +253,12 @@ function seenText(t){
 }
 
 // ---- shared state: per player, A[m] = time added, D[m] = time deleted. A minute is on when A > D. ----
-let S = { A:[{},{},{}], D:[{},{},{}], names:DEFAULT_NAMES.slice(), nv:0 };
+// E[p] = times (ms) of every cigarette player p logged, X[p] = logged cigarettes that were taken back. Each press counts, even in the same minute.
+const PRICE = 150;
+const blank = () => ({ A:[{},{},{}], D:[{},{},{}], E:[[],[],[]], X:[[],[],[]], names:DEFAULT_NAMES.slice(), nv:0, price:PRICE, pv:0 });
+let S = blank();
+let ES = [new Set(),new Set(),new Set()], XS = [new Set(),new Set(),new Set()];
+let events = []; // visible cigarettes, newest first: {p,t}
 let names = S.names;
 let marks = [new Set(),new Set(),new Set()];
 let me = null; try{ const v = localStorage.getItem('sig-me'); if(v!==null) me = +v; }catch(e){}
@@ -200,7 +268,15 @@ let seen = [0,0,0], off = [0,0,0], skew = 0;
 let ready = false, room = null, topic = null, storeKey = null, es = null, live = false;
 
 const isOn = (p,m) => (S.A[p][m]||0) > (S.D[p][m]||0);
-function rebuild(){ marks = [0,1,2].map(p=>{ const s=new Set(); for(const m in S.A[p]) if(isOn(p,+m)) s.add(+m); return s; }); names = S.names; }
+function rebuild(){
+  marks = [0,1,2].map(p=>{ const s=new Set(); for(const m in S.A[p]) if(isOn(p,+m)) s.add(+m); return s; }); names = S.names;
+  events = []; for(let p=0;p<3;p++) S.E[p].forEach(t=>{ if(!XS[p].has(t)) events.push({p,t}); }); events.sort((a,b)=>b.t-a.t);
+}
+const okT = t => Number.isInteger(t) && t>1.5e12 && t<Date.now()+86400000;
+function addEv(p,t){ if(!(p>=0&&p<3) || !okT(t) || ES[p].has(t)) return false; ES[p].add(t); S.E[p].push(t); return true; }
+function addX(p,t){ if(!(p>=0&&p<3) || !okT(t) || XS[p].has(t)) return false; XS[p].add(t); S.X[p].push(t); return true; }
+function indexEv(){ ES=S.E.map(a=>new Set(a)); XS=S.X.map(a=>new Set(a)); }
+const b36 = a => a.slice().sort((x,y)=>x-y).map(t=>t.toString(36));
 
 // ---- encode / merge ----
 function encode(){
@@ -214,13 +290,19 @@ function encode(){
     let bin=''; bits.forEach(b=>bin+=String.fromCharCode(b));
     return {b:btoa(bin), r, d};
   });
-  return {v:1, n:S.names, nv:S.nv, P};
+  return {v:1, n:S.names, nv:S.nv, pr:S.price, pv:S.pv, ec:[0,1,2].map(p=>[S.E[p].length, S.X[p].length]), P};
 }
+// everything, cigarettes included (backups and resending to a phone that lacks them)
+const encodeAll = () => Object.assign(encode(), {E:S.E.map(b36), X:S.X.map(b36)});
 function merge(o){
-  if(!o || o.v!==1 || !Array.isArray(o.P)) return false;
+  if(!o || o.v!==1) return false;
   let changed=false;
   const num = x => typeof x==='number' && isFinite(x);
-  o.P.slice(0,3).forEach((q,p)=>{
+  if(num(o.pv) && o.pv>S.pv && num(o.pr) && o.pr>0 && o.pr<100000){ S.price=o.pr; S.pv=o.pv; changed=true; }
+  if(Array.isArray(o.ev)) changed = addEv(+o.ev[0], +o.ev[1]) || changed;
+  if(Array.isArray(o.ux)) changed = addX(+o.ux[0], +o.ux[1]) || changed;
+  for(const k of ['E','X']) if(Array.isArray(o[k])) o[k].slice(0,3).forEach((list,p)=>{ if(Array.isArray(list)) list.forEach(v=>{ const t = typeof v==='string' ? parseInt(v,36) : +v; changed = (k==='E'?addEv(p,t):addX(p,t)) || changed; }); });
+  (Array.isArray(o.P)?o.P:[]).slice(0,3).forEach((q,p)=>{
     if(!q) return;
     if(typeof q.b==='string'){ let bin=''; try{ bin=atob(q.b); }catch(e){}
       for(let i=0;i<Math.min(bin.length,180);i++){ const c=bin.charCodeAt(i); if(!c) continue;
@@ -232,7 +314,13 @@ function merge(o){
   return changed;
 }
 function save(){ try{ localStorage.setItem(storeKey, JSON.stringify(S)); }catch(e){} }
-function load(){ try{ const d=JSON.parse(localStorage.getItem(storeKey)||'null'); if(d&&d.A&&d.D){ S={A:d.A,D:d.D,names:d.names||S.names,nv:d.nv||0}; } }catch(e){} }
+function load(){
+  S=blank();
+  try{ const d=JSON.parse(localStorage.getItem(storeKey)||'null'); if(d&&d.A&&d.D){ Object.assign(S, d); ['E','X'].forEach(k=>{ if(!Array.isArray(S[k])||S[k].length!==3) S[k]=[[],[],[]]; }); } }catch(e){}
+  indexEv();
+  // minutes logged before the cigarette log existed become cigarettes once (same time on every phone, so no doubles)
+  if(!S.mg){ for(let p=0;p<3;p++) for(const m in S.A[p]){ const t=S.A[p][m]; if(t>1.5e12 && isOn(p,+m)) addEv(p,t); } S.mg=1; }
+}
 
 // ---- network: api.php on the hosting when it answers, otherwise ntfy.sh (no account) ----
 let sendTimer=null, dirty=false, mode=null, rev=-1, pollTimer=null;
@@ -252,16 +340,25 @@ function mergeFull(o){
       if(Number.isInteger(m)&&m>=0&&m<1440&&t>0&&t>(S[k][p][m]||0)){ S[k][p][m]=t; changed=true; } }
   }
   if(+o.nv>S.nv && Array.isArray(o.names) && o.names.length===3){ S.names=o.names.map(x=>String(x).slice(0,20)); S.nv=+o.nv; changed=true; }
+  if(+o.pv>S.pv && +o.price>0){ S.price=+o.price; S.pv=+o.pv; changed=true; }
+  for(const k of ['E','X']) for(let p=0;p<3;p++){ const l=o[k]&&o[k][p]; if(Array.isArray(l)) l.forEach(t=>{ changed=(k==='E'?addEv(p,+t):addX(p,+t))||changed; }); }
   return changed;
 }
+let srv = {E:[new Set(),new Set(),new Set()], X:[new Set(),new Set(),new Set()]}; // what the server is known to hold
+function noteServer(st){ for(const k of ['E','X']) srv[k]=[0,1,2].map(p=>new Set((st[k]&&Array.isArray(st[k][p])?st[k][p]:[]).map(Number))); }
 function applyServer(j){
   if(j.rev!==undefined) rev=j.rev;
   takeSeen(j); renderCrew();
-  if(j.state && mergeFull(j.state)){ save(); rebuild(); renderNamesIfIdle(); render(); }
+  if(j.state){ noteServer(j.state); if(mergeFull(j.state)){ save(); rebuild(); renderNamesIfIdle(); render(); } }
   // the server lacks something this phone has (offline edits, an old copy): send it
-  if(j.state && hasData() && JSON.stringify(serverView(j.state))!==JSON.stringify(S)) publishSoon(600);
+  if(j.state && hasData() && serverLacks(j.state)) publishSoon(600);
 }
-function serverView(st){ const keep=S; S={A:[{},{},{}],D:[{},{},{}],names:DEFAULT_NAMES.slice(),nv:0}; mergeFull(st); const v=S; S=keep; return v; }
+function serverLacks(st){
+  const v=serverView(st);
+  if(JSON.stringify([v.A,v.D,v.names,v.nv,v.price,v.pv])!==JSON.stringify([S.A,S.D,S.names,S.nv,S.price,S.pv])) return true;
+  return [0,1,2].some(p=>S.E[p].some(t=>!srv.E[p].has(t)) || S.X[p].some(t=>!srv.X[p].has(t)));
+}
+function serverView(st){ const keep=[S,ES,XS]; S=blank(); indexEv(); mergeFull({A:st.A,D:st.D,names:st.names,nv:st.nv,price:st.price,pv:st.pv}); const v=S; [S,ES,XS]=keep; return v; }
 const api = q => 'api.php?oda='+encodeURIComponent(room)+(me!==null && document.visibilityState==='visible' ? '&ben='+me : '')+(q||'');
 function takeSeen(j){
   if(+j.now) skew = +j.now - Date.now();
@@ -283,9 +380,11 @@ async function poll(){
 }
 async function pushServer(){
   try{
-    const r=await fetch(api(''),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(S)});
+    const body={A:S.A, D:S.D, names:S.names, nv:S.nv, price:S.price, pv:S.pv,
+      E:S.E.map((a,p)=>a.filter(t=>!srv.E[p].has(t))), X:S.X.map((a,p)=>a.filter(t=>!srv.X[p].has(t)))};
+    const r=await fetch(api(''),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     const j=await r.json(); if(!j.ok) throw 0;
-    dirty=false; live=true; rev=j.rev; takeSeen(j); if(mergeFull(j.state)){ save(); rebuild(); renderNamesIfIdle(); render(); }
+    dirty=false; live=true; rev=j.rev; takeSeen(j); noteServer(j.state); if(mergeFull(j.state)){ save(); rebuild(); renderNamesIfIdle(); render(); }
   }catch(e){ dirty=true; live=false; }
   status();
 }
@@ -301,7 +400,7 @@ async function startNet(){
   const j = await tryServer();
   if(j){
     mode='server'; live=true;
-    const empty = !j.state || !['A','D'].some(k=>(j.state[k]||[]).some(o=>o && Object.keys(o).length));
+    const empty = !j.state || !['A','D','E'].some(k=>(j.state[k]||[]).some(o=>o && Object.keys(o).length));
     if(empty) await importFromNtfy();
     applyServer(j);
     if(hasData()) publishSoon(300);
@@ -321,11 +420,26 @@ function connect(){
     if(o && Array.isArray(o.undo)){ if(applyUndo(+o.undo[0], +o.undo[1], +o.undo[2])) renderCrew(); return; }
     if(o && o.hb){ if(Array.isArray(o.hb) && markSeen(+o.hb[0], Math.min(+o.hb[1], Date.now()+60000))) renderCrew(); return; }
     if(merge(o)){ save(); rebuild(); renderNamesIfIdle(); render(); }
+    if(!Array.isArray(o.P)) return; // single cigarette or a resend part: nothing to compare
     // the sender is missing something we have: send our copy (debounced, so a burst of old messages costs one send)
     if(hasData() && view(o)!==JSON.stringify(encode())) publishSoon(1000+Math.random()*2000);
+    if(Array.isArray(o.ec) && [0,1,2].some(p=>{ const c=o.ec[p]||[0,0]; return S.E[p].length>+c[0] || S.X[p].length>+c[1]; })) resendSoon();
   };
 }
-function view(o){ const keep=S; S={A:[{},{},{}],D:[{},{},{}],names:DEFAULT_NAMES.slice(),nv:0}; merge(o); const e=JSON.stringify(encode()); S=keep; return e; }
+function view(o){ const keep=[S,ES,XS]; S=blank(); indexEv(); merge({v:1,P:o.P,n:o.n,nv:o.nv,pr:o.pr,pv:o.pv}); const e=JSON.stringify(encode()); [S,ES,XS]=keep; return e; }
+// resend the whole cigarette log in parts that fit in one ntfy message
+let resendTimer=null;
+function resendSoon(){ clearTimeout(resendTimer); resendTimer=setTimeout(resendAll, 1500+Math.random()*2500); }
+async function resendAll(){
+  const parts=[]; let cur={v:1,E:[[],[],[]],X:[[],[],[]]}, size=40;
+  for(const k of ['E','X']) for(let p=0;p<3;p++) for(const v of b36(S[k][p])){
+    if(size+v.length+3>3500){ parts.push(cur); cur={v:1,E:[[],[],[]],X:[[],[],[]]}; size=40; }
+    cur[k][p].push(v); size+=v.length+3;
+  }
+  parts.push(cur);
+  for(const part of parts){ try{ await fetch(NTFY+topic,{method:'POST',body:JSON.stringify(part)}); }catch(e){} await new Promise(r=>setTimeout(r,400)); }
+}
+function sendOne(msg){ if(mode==='ntfy') fetch(NTFY+topic,{method:'POST',body:JSON.stringify(msg)}).catch(()=>{dirty=true;status();}); else publishSoon(200); }
 // ntfy mode: tell the others "I'm here" every 2 minutes while the page is on screen
 let lastHb = 0;
 function heartbeat(force){
@@ -336,7 +450,7 @@ function heartbeat(force){
 }
 setInterval(()=>{ heartbeat(); renderCrew(); const m=trMin(); if(m!==lastMin){ lastMin=m; render(); } }, 10000);
 let lastMin = trMin();
-const hasData = () => S.A.some(o=>Object.keys(o).length) || S.nv>0;
+const hasData = () => S.A.some(o=>Object.keys(o).length) || S.E.some(a=>a.length) || S.nv>0 || S.pv>0;
 function status(){
   const el=$('mode');
   if(live && !dirty){ el.textContent=mode==='server'?'Canlı: tablo sunucuda kayıtlı, üçünüz aynı tabloyu görüyor.':'Canlı: üçünüz aynı tabloyu görüyor.'; el.className='note ok'; }
@@ -379,9 +493,105 @@ function render(){
   $('legend').innerHTML = names.map((n,p)=>`<span style="--k:${COLORS[p]}">${esc(n)}</span>`).join('')+'<span style="--k:var(--two)">İki kişi aynı dakika</span><span style="--k:var(--three)">Üçü birden</span>';
   $('who').innerHTML = names.map((n,p)=>`<button class="pick" data-p="${p}" aria-pressed="${me===p}"><span class="dot" style="background:${COLORS[p]}"></span>${esc(n)}</button>`).join('');
   $('lightBtn').disabled = me===null || !ready;
-  renderCrew();
+  renderCrew(); renderMore();
   if(me===null) $('msg').textContent='Önce kim olduğunu seç.';
 }
+const TL = new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY',maximumFractionDigits:2});
+const tl = v => TL.format(v);
+function when(t){
+  const d=trDay(Date.now())-trDay(t), hm=fmt(trMin(t));
+  if(d<=0) return hm; if(d===1) return 'dün '+hm;
+  const x=new Date(t+TR); return x.getUTCDate()+' '+MONTHS[x.getUTCMonth()]+' '+hm;
+}
+const DAYS=['Paz','Pzt','Sal','Çar','Per','Cum','Cmt'];
+function renderMore(){
+  const per=S.price/20, today=trDay(Date.now());
+  const byP=[0,1,2].map(p=>events.filter(e=>e.p===p));
+  // bugün
+  const tCount=byP.map(a=>a.filter(e=>trDay(e.t)===today).length), tSum=tCount.reduce((a,b)=>a+b,0);
+  $('today').innerHTML = names.map((n,p)=>`<div><b style="color:${COLORS[p]}">${tCount[p]}</b><small>${esc(n)}</small></div>`).join('')
+    + `<div><b>${tSum}</b><small>toplam</small></div><div><b class="money">${tl(tSum*per)}</b><small>bugün giden</small></div>`;
+  // son 7 gün
+  const days=[...Array(7)].map((_,i)=>today-6+i);
+  const wk=days.map(d=>[0,1,2].map(p=>byP[p].filter(e=>trDay(e.t)===d).length));
+  const wmax=Math.max(1,...wk.map(c=>c[0]+c[1]+c[2]));
+  $('week').innerHTML = wk.map(c=>`<div class="col" title="${c[0]+c[1]+c[2]} sigara">${[2,1,0].map(p=>c[p]?`<i style="height:${c[p]/wmax*100}%;background:${COLORS[p]}"></i>`:'').join('')}</div>`).join('');
+  $('weekL').innerHTML = days.map((d,i)=>{ const x=new Date(dayStart(d)+TR); return `<span><b>${wk[i][0]+wk[i][1]+wk[i][2]}</b>${d===today?'bugün':DAYS[x.getUTCDay()]}</span>`; }).join('');
+  // para
+  const all=events.length;
+  $('money').innerHTML = `<div><b class="money">${tl(all*per)}</b><small>toplam giden</small></div><div><b>${all}</b><small>sigara</small></div><div><b>${(all/20).toFixed(1).replace('.',',')}</b><small>paket</small></div>`;
+  const mmax=Math.max(1,...byP.map(a=>a.length));
+  $('moneyRows').innerHTML = names.map((n,p)=>`<div class="st"><span>${esc(n)}</span><span class="t"><i style="width:${byP[p].length/mmax*100}%;background:${COLORS[p]}"></i></span><b style="width:auto;white-space:nowrap">${tl(byP[p].length*per)}</b></div>`).join('');
+  const weekSum=wk.reduce((a,c)=>a+c[0]+c[1]+c[2],0);
+  $('moneyNote').textContent = `Paket ${tl(S.price)}, dal başı ${tl(per)}. Son 7 günde ${tl(weekSum*per)}.`;
+  $('perStick').textContent = 'Dal başı '+tl(per);
+  if(document.activeElement!==$('price')) $('price').value = S.price;
+  // saat haritası
+  const hrs=[...Array(24)].map(()=>[0,0,0]); events.forEach(e=>hrs[Math.floor(trMin(e.t)/60)][e.p]++);
+  const tot=hrs.map(c=>c[0]+c[1]+c[2]), hmax=Math.max(1,...tot);
+  $('hours').innerHTML = hrs.map((c,h)=>`<div class="col" title="${pad(h)}:00 · ${tot[h]} sigara">${[2,1,0].map(p=>c[p]?`<i style="height:${c[p]/hmax*100}%;background:${COLORS[p]}"></i>`:'').join('')}</div>`).join('');
+  $('hoursL').innerHTML = [...Array(24)].map((_,h)=>`<span>${h%3===0?pad(h):''}</span>`).join('');
+  if(all){ const pk=tot.indexOf(Math.max(...tot)); const zero=tot.map((v,h)=>v?null:h).filter(h=>h!==null);
+    $('hoursNote').textContent = `En çok ${pad(pk)}:00–${pad(pk)}:59 arası yakılıyor (${tot[pk]}).`+(zero.length?` Hiç yakılmayan saatler: ${zero.map(pad).join(', ')}.`:' Her saatte en az bir sigara var.'); }
+  else $('hoursNote').textContent = 'Sigara sayıldıkça hangi saatlerde içtiğiniz burada çıkacak.';
+  renderBadges(byP);
+  // akış
+  const minuteKey = e => trDay(e.t)*1440+trMin(e.t);
+  const keyCount = {}; events.forEach(e=>{ const k=minuteKey(e); (keyCount[k]=keyCount[k]||new Set()).add(e.p); });
+  const feed = events.slice(0,40);
+  $('feed').innerHTML = feed.length ? feed.map(e=>{
+    const w=keyCount[minuteKey(e)].size, h=trMin(e.t);
+    const tag = w===3?'<em style="background:#fff">üçlü dakika</em>':w===2?'<em>ortak dakika</em>':(h>=180&&h<360?'<em style="background:#9db4ff">gece kuşu</em>':'');
+    const del = e.p===me && Date.now()-e.t<86400000 ? `<button data-del="${e.t}">Geri al</button>` : '';
+    return `<li><span class="dot" style="background:${COLORS[e.p]}"></span><span>${esc(names[e.p])} yaktı ${tag}</span><span class="t">${when(e.t)}</span>${del}</li>`;
+  }).join('') : '<li class="empty">Henüz sigara sayılmadı. "Şimdi yaktım"a bas, burada görünsün.</li>';
+}
+function renderBadges(byP){
+  const per=S.price/20;
+  const stat = byP.map((a,p)=>{
+    const days={}; a.forEach(e=>{ const d=trDay(e.t); days[d]=(days[d]||0)+1; });
+    const ds=Object.keys(days).map(Number).sort((x,y)=>x-y);
+    let best=0, run=0, prev=null; ds.forEach(d=>{ run = prev!==null && d===prev+1 ? run+1 : 1; best=Math.max(best,run); prev=d; });
+    const today=trDay(Date.now()); let cur=0; const set=new Set(ds); for(let d=set.has(today)?today:today-1; set.has(d); d--) cur++;
+    return {n:a.length, maxDay:Math.max(0,...Object.values(days)), best, cur, days};
+  });
+  const minuteKey = e => trDay(e.t)*1440+trMin(e.t);
+  const who={}; events.forEach(e=>{ const k=minuteKey(e); (who[k]=who[k]||new Set()).add(e.p); });
+  const firstOfDay={}; events.slice().reverse().forEach(e=>{ const d=trDay(e.t); if(!(d in firstOfDay)) firstOfDay[d]=e.p; });
+  const B = (p)=>{
+    const a=byP[p], st=stat[p];
+    const shared=a.some(e=>who[minuteKey(e)].size>=2), triple=a.some(e=>who[minuteKey(e)].size===3);
+    const early=Object.values(firstOfDay).filter(x=>x===p).length;
+    return [
+      ['İlk duman', st.n>=1, 'İlk sigarayı say'],
+      ['Gece kuşu', a.some(e=>{const h=trMin(e.t); return h>=180&&h<360;}), '03:00–06:00 arası yak'],
+      ['Sabahçı', early>=3, '3 gün grubun ilk sigarasını yak'],
+      ['Ortak duman', shared, 'Biriyle aynı dakikada yak'],
+      ['Üçlü', triple, 'Üçünüz aynı dakikada yakın'],
+      ['Paket bitiren', st.maxDay>=20, 'Bir günde 20 sigara'],
+      ['7 gün seri', st.best>=7, '7 gün üst üste'],
+      ['Yüzlük', st.n>=100, '100 sigara'],
+      ['Kâşif', marks[p].size>=100, 'Tabloda 100 dakika'],
+      ['Bin lira', st.n*per>=1000, 'Toplam ₺1.000 harca'],
+    ];
+  };
+  $('badges').innerHTML = names.map((n,p)=>{ const list=B(p); const got=list.filter(b=>b[1]).length;
+    return `<div><h3><span class="dot" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${COLORS[p]};margin-right:6px"></span>${esc(n)} · ${got}/${list.length}</h3><div class="chips">${list.map(b=>`<span class="chip${b[1]?' got':''}" title="${esc(b[2])}">${esc(b[0])}</span>`).join('')}</div></div>`; }).join('');
+  const top = f => { let bp=-1, bv=0; stat.forEach((s,p)=>{ const v=f(s); if(v>bv){ bv=v; bp=p; } }); return bp<0?'—':`${esc(names[bp])} · ${bv}`; };
+  const hrs=Array(24).fill(0); events.forEach(e=>hrs[Math.floor(trMin(e.t)/60)]++); const pk=hrs.indexOf(Math.max(...hrs));
+  const dayTot={}; events.forEach(e=>{ const d=trDay(e.t); dayTot[d]=(dayTot[d]||0)+1; }); const bestDay=Math.max(0,...Object.values(dayTot));
+  $('recs').innerHTML = [
+    ['Bir günde en çok', top(s=>s.maxDay)],
+    ['En uzun seri (gün)', top(s=>s.best)],
+    ['Şu anki seri (gün)', top(s=>s.cur)],
+    ['Grubun en yoğun günü', bestDay?bestDay+' sigara':'—'],
+    ['En yoğun saat', events.length?pad(pk)+':00–'+pad(pk)+':59':'—'],
+  ].map(r=>`<div><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
+}
+$('feed').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-del]'); if(!b||me===null) return; const t=+b.dataset.del;
+  openAsk(when(t)+' sigarası geri alınsın mı?','Sayımdan ve paradan düşer. Yanlışlıkla bastıysan kullan.','Geri al',()=>{ unlogCig(me,t); toast('Geri alındı'); });
+});
 const ONLINE_MS = () => mode==='server' ? 20000 : 300000;
 function renderCrew(){
   const now = Date.now()+skew;
@@ -413,20 +623,27 @@ function renderNamesIfIdle(){ const f=document.activeElement; if(!(f&&f.id&&f.id
 
 let tt; function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('on'); clearTimeout(tt); tt=setTimeout(()=>el.classList.remove('on'),2200); }
 
-function setMark(p,m,on){
+function setMark(p,m,on,quiet){
   const t = Date.now();
   if(on){ S.A[p][m] = Math.max(t,(S.D[p][m]||0)+1); } else { S.D[p][m] = Math.max(t,(S.A[p][m]||0)+1); }
-  save(); rebuild(); render(); publishSoon();
+  save(); rebuild(); render(); if(!quiet) publishSoon();
 }
+const dayStart = d => d*86400000 - TR; // Türkiye gününün başlangıcı (ms)
+function logCig(p,t){ while(ES[p].has(t)) t++; addEv(p,t); save(); rebuild(); render(); sendOne({v:1, ev:[p,t]}); return t; }
+function unlogCig(p,t){ if(!addX(p,t)) return; save(); rebuild();
+  // take the minute off the grid too when no other cigarette of p is at that minute
+  const m=trMin(t); if(marks[p].has(m) && !events.some(e=>e.p===p && trMin(e.t)===m)) setMark(p,m,false,true);
+  render(); sendOne({v:1, ux:[p,t]}); if(mode==='ntfy') publishSoon(); }
 
 const LINES = ['Ciğerler ağlıyor, tablo gülüyor.','Bir dakika daha bizim.','Tablo için yapıyoruz, sağlık için değil.','Excel seninle gurur duyuyor.'];
 function lightUp(){
   if(me===null) return;
-  const m=trMin(); hour=Math.floor(m/60);
-  if(marks[me].has(m)){ render(); toast(`${fmt(m)} zaten senin adına işli`); return; }
-  const fresh=![0,1,2].some(p=>marks[p].has(m));
-  setMark(me,m,true);
-  toast(fresh?`${fmt(m)} işlendi, yeni dakika! ${LINES[Math.floor(Math.random()*LINES.length)]}`:`${fmt(m)} işlendi, bu dakika başkasıyla ortak`);
+  const now=Date.now(), m=trMin(now); hour=Math.floor(m/60);
+  const fresh=![0,1,2].some(p=>marks[p].has(m)), mine=marks[me].has(m);
+  if(!mine) setMark(me,m,true);
+  logCig(me, now);
+  const n = events.filter(e=>e.p===me && trDay(e.t)===trDay(now)).length;
+  toast(`${fmt(m)} sayıldı · bugün ${n}. sigaran · ${tl(S.price/20)} gitti`+(fresh?' · yeni dakika!':mine?'':' · ortak dakika'));
 }
 
 $('day').addEventListener('click',e=>{ const r=e.target.closest('.row'); if(r){ hour=+r.dataset.h; render(); } });
@@ -442,8 +659,13 @@ $('hour').addEventListener('click',e=>{
   if(me===null){ toast('Önce kim olduğunu seç'); return; }
   if(!ready) return;
   const m=hour*60+ +c.dataset.m;
-  if(!marks[me].has(m)){ setMark(me,m,true); return; }
-  openAsk(fmt(m)+' silinsin mi?','Bu dakika tablodan çıkar, kalan sayısı artar.','Sil',()=>{ if(me!==null){ setMark(me,m,false); toast(fmt(m)+' silindi'); } });
+  const nowM=trMin(), t = dayStart(trDay(Date.now())) + m*60000 - (m>nowM ? 86400000 : 0);
+  if(!marks[me].has(m)){ setMark(me,m,true,true); logCig(me,t); toast(fmt(m)+' eklendi, 1 sigara sayıldı'); return; }
+  openAsk(fmt(m)+' silinsin mi?','Bu dakika tablodan çıkar. Son 24 saatte bu dakikada yaktığın sigara varsa o da sayımdan düşer.','Sil',()=>{
+    if(me===null) return;
+    const e = events.find(e=>e.p===me && trMin(e.t)===m && Date.now()-e.t < 86400000);
+    setMark(me,m,false); if(e) unlogCig(me,e.t); toast(fmt(m)+' silindi');
+  });
 });
 const closeAsk=()=>{ pending=null; askFn=null; $('ask').classList.remove('on'); };
 $('askNo').addEventListener('click',closeAsk);
@@ -469,6 +691,11 @@ function pickMe(p){
   $('msg').textContent=names[me]+' olarak işliyorsun.'; render();
 }
 $('lightBtn').addEventListener('click',lightUp);
+$('price').addEventListener('change',()=>{
+  const v=Math.round(parseFloat($('price').value)*100)/100;
+  if(!(v>0&&v<100000)){ $('price').value=S.price; return; }
+  S.price=v; S.pv=Date.now(); save(); render(); publishSoon(300); toast('Paket fiyatı '+tl(v));
+});
 $('names').addEventListener('input',e=>{
   const p=+e.target.dataset.p; const n=S.names.slice(); n[p]=e.target.value.trim()||DEFAULT_NAMES[p];
   S.names=n; S.nv=Date.now(); save(); names=S.names; render(); publishSoon(800);
@@ -479,7 +706,7 @@ async function copy(text, okMsg){
   catch(e){ toast('Kopyalanamadı, elle seçip kopyala'); }
 }
 $('copyLink').addEventListener('click',()=>copy($('roomLink').value,'Link kopyalandı'));
-$('copyBackup').addEventListener('click',()=>copy('SIGARA1:'+btoa(unescape(encodeURIComponent(JSON.stringify(encode())))),'Yedek kodu kopyalandı'));
+$('copyBackup').addEventListener('click',()=>copy('SIGARA1:'+btoa(unescape(encodeURIComponent(JSON.stringify(encodeAll())))),'Yedek kodu kopyalandı'));
 $('restoreBtn').addEventListener('click',()=>{
   const t=$('restoreText').value.trim().replace(/^SIGARA1:/,''); let o=null;
   try{ o=JSON.parse(decodeURIComponent(escape(atob(t)))); }catch(e){}
