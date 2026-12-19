@@ -129,7 +129,7 @@ textarea{width:100%;min-height:70px;font:13px/1.4 ui-monospace,monospace;backgro
     <h1>Sigara <b>tablosu</b></h1>
     <p class="sub">Üçümüzün sigara içtiği her dakika buraya. Amaç günün 1440 dakikasının hepsini doldurmak: 00:00'dan 23:59'a kadar.</p>
   </div>
-  <div class="count"><div class="n" id="left">1440</div><div class="l">dakika kaldı</div><div class="clock" id="clock">Türkiye saati --:--</div></div>
+  <div class="count"><div class="n" id="left">1440</div><div class="l">dakika kaldı</div><div class="clock" id="clock">Türkiye saati --:--</div><div class="clock" id="net">Bağlanıyor…</div></div>
 </header>
 <div class="bar"><i id="prog"></i></div>
 <div class="crew" id="crew" aria-live="polite"></div>
@@ -205,7 +205,7 @@ textarea{width:100%;min-height:70px;font:13px/1.4 ui-monospace,monospace;backgro
     </section>
     <section class="card">
       <h2>Arkadaşları çağır</h2>
-      <p class="note" style="margin-top:0">Bu linki Evrim'e ve Özgür'e at. Açan direkt bu tabloya girer, hesap gerekmez. Linki başkasına verme.</p>
+      <p class="note" style="margin-top:0">Bu linki Evrim'e ve Özgür'e at. Açan direkt ortak tabloya girer, hesap gerekmez. Linki başkasına verme.</p>
       <div class="row2"><input id="roomLink" readonly aria-label="Oda linki"><button id="copyLink">Linki kopyala</button></div>
     </section>
     <section class="card">
@@ -219,13 +219,7 @@ textarea{width:100%;min-height:70px;font:13px/1.4 ui-monospace,monospace;backgro
 </div>
 </main>
 <div class="toast" id="toast"></div>
-<div class="setup" id="setup"><div>
-  <h1>Sigara <b>tablosu</b></h1>
-  <p class="sub">Üç kişilik ortak tablo. Biriniz oda kurar, linki diğerlerine atar.</p>
-  <button class="light" id="newRoom">Yeni oda kur</button>
-  <p class="sub">Arkadaşın oda kurduysa onun attığı linki aç. Ya da oda kodunu buraya yapıştır:</p>
-  <div class="row2"><input id="roomCode" placeholder="Oda kodu" aria-label="Oda kodu"><button id="joinRoom">Gir</button></div>
-</div></div>
+
 <div class="ask" id="ask" role="dialog" aria-modal="true" aria-labelledby="askText"><div>
   <p id="askText">Silinsin mi?</p><small id="askSub">Bu dakika tablodan çıkar, kalan sayısı artar.</small>
   <nav><button id="askNo">Vazgeç</button><button id="askYes">Sil</button></nav>
@@ -319,17 +313,18 @@ function load(){
   try{ const d=JSON.parse(localStorage.getItem(storeKey)||'null'); if(d&&d.A&&d.D){ Object.assign(S, d); ['E','X'].forEach(k=>{ if(!Array.isArray(S[k])||S[k].length!==3) S[k]=[[],[],[]]; }); } }catch(e){}
   indexEv();
   // minutes logged before the cigarette log existed become cigarettes once (same time on every phone, so no doubles)
-  if(!S.mg){ for(let p=0;p<3;p++) for(const m in S.A[p]){ const t=S.A[p][m]; if(t>1.5e12 && isOn(p,+m)) addEv(p,t); } S.mg=1; }
+  if(!S.mg){ eventsFromMinutes(); S.mg=1; }
 }
+function eventsFromMinutes(){ for(let p=0;p<3;p++) for(const m in S.A[p]){ const t=S.A[p][m]; if(t>1.5e12 && isOn(p,+m)) addEv(p,t); } }
 
 // ---- network: api.php on the hosting when it answers, otherwise ntfy.sh (no account) ----
-let sendTimer=null, dirty=false, mode=null, rev=-1, pollTimer=null;
+let sendTimer=null, dirty=false, mode=null, rev=-1, pollTimer=null, sendErr='';
 function publishSoon(ms=400){ dirty=true; clearTimeout(sendTimer); sendTimer=setTimeout(publish, ms); }
 async function publish(){
   if(!topic) return;
   if(mode==='server') return pushServer();
-  try{ const r = await fetch(NTFY+topic, {method:'POST', body:JSON.stringify(encode())}); if(!r.ok) throw 0; dirty=false; status(); }
-  catch(e){ dirty=true; status(); }
+  try{ const r = await fetch(NTFY+topic, {method:'POST', body:JSON.stringify(encode())}); if(!r.ok) throw r.status; dirty=false; sendErr=''; status(); }
+  catch(e){ dirty=true; sendErr = typeof e==='number' ? 'kod '+e : 'ağ hatası'; status(); clearTimeout(sendTimer); sendTimer=setTimeout(publish, 15000); }
 }
 // merge a full state from the server: keep the newest time for every add and delete
 function mergeFull(o){
@@ -439,7 +434,10 @@ async function resendAll(){
   parts.push(cur);
   for(const part of parts){ try{ await fetch(NTFY+topic,{method:'POST',body:JSON.stringify(part)}); }catch(e){} await new Promise(r=>setTimeout(r,400)); }
 }
-function sendOne(msg){ if(mode==='ntfy') fetch(NTFY+topic,{method:'POST',body:JSON.stringify(msg)}).catch(()=>{dirty=true;status();}); else publishSoon(200); }
+function sendOne(msg){
+  if(mode!=='ntfy'){ publishSoon(200); return; }
+  fetch(NTFY+topic,{method:'POST',body:JSON.stringify(msg)}).then(r=>{ if(!r.ok) throw r.status; }).catch(e=>{ sendErr = typeof e==='number' ? 'kod '+e : 'ağ hatası'; publishSoon(3000); status(); });
+}
 // ntfy mode: tell the others "I'm here" every 2 minutes while the page is on screen
 let lastHb = 0;
 function heartbeat(force){
@@ -452,10 +450,13 @@ setInterval(()=>{ heartbeat(); renderCrew(); const m=trMin(); if(m!==lastMin){ l
 let lastMin = trMin();
 const hasData = () => S.A.some(o=>Object.keys(o).length) || S.E.some(a=>a.length) || S.nv>0 || S.pv>0;
 function status(){
-  const el=$('mode');
-  if(live && !dirty){ el.textContent=mode==='server'?'Canlı: tablo sunucuda kayıtlı, üçünüz aynı tabloyu görüyor.':'Canlı: üçünüz aynı tabloyu görüyor.'; el.className='note ok'; }
-  else if(live){ el.textContent='Gönderiliyor…'; el.className='note'; }
-  else { el.textContent='Bağlantı yok. Değişiklikler bu telefonda saklanıyor, bağlanınca gönderilecek.'; el.className='note bad'; }
+  const el=$('mode'), top=$('net');
+  let t, c, short;
+  if(live && !dirty){ t=mode==='server'?'Canlı: tablo sunucuda kayıtlı, üçünüz aynı tabloyu görüyor.':'Canlı: üçünüz aynı tabloyu görüyor.'; c='ok'; short='● Canlı'; }
+  else if(live && sendErr){ t='Gönderilemedi ('+sendErr+'). Girdiler bu telefonda duruyor, 15 saniyede bir tekrar deneniyor.'; c='bad'; short='● Gönderilemedi ('+sendErr+')'; }
+  else if(live){ t='Gönderiliyor…'; c=''; short='● Gönderiliyor…'; }
+  else { t='Bağlantı yok. Değişiklikler bu telefonda saklanıyor, bağlanınca gönderilecek.'; c='bad'; short='● Bağlantı yok'; }
+  el.textContent=t; el.className='note '+c; top.textContent=short; top.className='clock '+c;
 }
 
 // ---- UI ----
@@ -718,23 +719,38 @@ $('restoreBtn').addEventListener('click',()=>{
 // ---- room ----
 async function sha(text){ const h=await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)); return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join(''); }
 function readHash(){ const m=location.hash.match(/oda=([A-Za-z0-9]{8,64})/); return m?m[1]:null; }
-async function enter(code){
-  room=code; try{ localStorage.setItem('sig-room',code); }catch(e){}
-  if(readHash()!==code) history.replaceState(null,'',location.pathname+location.search+'#oda='+code);
+// Herkes aynı tabloya düşsün diye sitede tek bir ortak oda var. Eskiden kurulmuş odalardaki veriler bu odaya aktarılır.
+const HOME = 'sgr3k7m2q9x4tb8n';
+const keyFor = async code => 'sig2-sigara-'+(await sha('sigara-tablosu:'+code)).slice(0,32);
+async function moveOldRooms(codes){
+  let moved=false;
+  for(const c of codes){
+    if(!c || c===HOME) continue;
+    let d=null; try{ d=JSON.parse(localStorage.getItem(await keyFor(c))||'null'); }catch(e){}
+    if(!d || !d.A) continue;
+    if(mergeFull(d)) moved=true;
+  }
+  eventsFromMinutes();
+  try{ localStorage.removeItem('sig-room'); }catch(e){}
+  if(moved){ save(); rebuild(); renderNames(); render(); toast('Eski odadaki girdiler ortak tabloya aktarıldı'); }
+  return moved;
+}
+async function enter(code, oldCodes){
+  room=code;
+  if(location.hash) history.replaceState(null,'',location.pathname+location.search);
   topic='sigara-'+(await sha('sigara-tablosu:'+code)).slice(0,32);
   storeKey='sig2-'+topic;
-  $('roomLink').value=location.origin+location.pathname+'#oda='+code;
-  $('setup').classList.remove('on');
+  $('roomLink').value=location.origin+location.pathname;
   if(es){ es.close(); es=null; } clearInterval(pollTimer); rev=-1;
   seen=[0,0,0]; off=[0,0,0];
   try{ const v=JSON.parse(localStorage.getItem(storeKey+'-seen')||'null'); if(Array.isArray(v)) v.forEach((t,p)=>markSeen(p,t)); }catch(e){}
   try{ const v=JSON.parse(localStorage.getItem(storeKey+'-off')||'null'); if(Array.isArray(v)) v.forEach((t,p)=>{ if(+t>off[p]) off[p]=+t; }); }catch(e){}
-  load(); rebuild(); ready=true; renderNames(); render(); status(); startNet();
+  load();
+  const moved = await moveOldRooms(oldCodes||[]);
+  rebuild(); ready=true; renderNames(); render(); status(); startNet();
+  if(moved) setTimeout(()=>{ publishSoon(200); if(mode==='ntfy') resendSoon(); }, 3000);
 }
-function newCode(){ const a='abcdefghijkmnpqrstuvwxyz23456789'; const r=crypto.getRandomValues(new Uint8Array(16)); return [...r].map(x=>a[x%a.length]).join(''); }
-$('newRoom').addEventListener('click',()=>enter(newCode()));
-$('joinRoom').addEventListener('click',()=>{ const c=$('roomCode').value.trim().replace(/.*oda=/,''); if(/^[A-Za-z0-9]{8,64}$/.test(c)) enter(c); else toast('Kod geçersiz'); });
-addEventListener('hashchange',()=>{ const c=readHash(); if(c&&c!==room) enter(c); });
+addEventListener('hashchange',()=>{ const c=readHash(); if(c) enter(HOME,[c]); });
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState!=='visible' || !topic) return;
   if(mode==='server') poll(); else if(mode==='ntfy'){ if(!es || es.readyState===2) connect(); else heartbeat(true); }
@@ -742,8 +758,7 @@ document.addEventListener('visibilitychange',()=>{
 
 rebuild(); render(); renderNames();
 let saved=null; try{ saved=localStorage.getItem('sig-room'); }catch(e){}
-const start = readHash() || saved;
-if(start) enter(start); else $('setup').classList.add('on');
+enter(HOME, [readHash(), saved]);
 }
 </script>
 </body>

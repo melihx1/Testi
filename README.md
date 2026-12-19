@@ -15,16 +15,16 @@ Sayfa iki şekilde çalışır, kendisi seçer:
 
 **GitHub Pages'te (PHP yoksa):** Değişiklikler ücretsiz [ntfy.sh](https://ntfy.sh) üzerinden gider. ntfy mesajları yaklaşık 12 saat tutar, bu yüzden tablonun kopyası her telefonda saklanır ve açılan telefona yeniden gönderilir.
 
-**Taşıma:** Sunucudaki oda boşsa sayfa son 12 saatin girdilerini ntfy'den kendisi çeker. Aynı `#oda=...` linkiyle girmek yeterli. Daha eski veriler için "Yedek kodunu kopyala" / "Yedeği yükle" kullanılır (yükleme mevcut tabloyla birleşir, hiçbir şeyi silmez).
+**Taşıma:** Sunucudaki tablo boşsa sayfa son 12 saatin girdilerini ntfy'den kendisi çeker. Daha eski veriler için "Yedek kodunu kopyala" / "Yedeği yükle" kullanılır (yükleme mevcut tabloyla birleşir, hiçbir şeyi silmez).
 
-Oda, linkteki `#oda=...` kodudur. Linki bilen tabloya yazabilir, o yüzden linki sadece oyuncularla paylaşın.
+Sitede tek bir ortak tablo var, linke bir şey eklemek gerekmez. Eskiden kurulmuş odalardaki (`#oda=...`) girdiler sayfa açılınca ortak tabloya aktarılır. Siteyi bilen tabloya yazabilir, o yüzden adresi sadece oyuncularla paylaşın.
 
 ## Hostinge yükleme
 1. `index.html` ve `api.php` dosyalarını sitenin klasörüne (genelde `public_html`) yükle.
-2. Siteyi eski oda linkiyle aç: `https://siteniz.com/#oda=ESKİKOD`
+2. Siteyi aç: `https://siteniz.com/`
 3. Sağdaki durum yazısı "tablo sunucuda kayıtlı" diyorsa tamamdır.
 
 ## Kullanım
-1. Siteyi aç, "Yeni oda kur"a bas (ya da eski oda linkiyle gir).
-2. "Arkadaşları çağır" kısmındaki linki diğer ikisine at.
+1. Siteyi aç.
+2. Adresi diğer ikisine at.
 3. Herkes üstten kendi ismini seçer ve başlar.
