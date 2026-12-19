@@ -130,7 +130,7 @@ const fmt = m => pad(Math.floor(m/60))+':'+pad(m%60);
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const COLORS = ['var(--p0)','var(--p1)','var(--p2)'];
 
-let names = ['Kırmızı','Yeşil','Mavi'];
+let names = ['Melih','Evrim','Özgür'];
 let marks = [new Set(),new Set(),new Set()]; // per player: minute indexes
 let me = null; try{ const v = localStorage.getItem('sig-me'); if(v!==null) me = +v; }catch(e){}
 let hour = new Date().getHours();
@@ -232,7 +232,7 @@ $('who').addEventListener('click',e=>{ const b=e.target.closest('.pick'); if(!b)
 $('lightBtn').addEventListener('click',lightUp);
 let nameTimer;
 $('names').addEventListener('input',e=>{
-  const p=+e.target.dataset.p; names[p]=e.target.value.trim()||['Kırmızı','Yeşil','Mavi'][p]; render();
+  const p=+e.target.dataset.p; names[p]=e.target.value.trim()||['Melih','Evrim','Özgür'][p]; render();
   clearTimeout(nameTimer); nameTimer=setTimeout(async()=>{
     if(local){ saveLocal(); return; }
     try{ await db.doc('config/names').set({names}); }catch(x){ toast('İsim kaydedilemedi'); }
